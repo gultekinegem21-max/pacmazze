@@ -1,0 +1,1076 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { 
+  Compass, Trophy, Volume2, VolumeX, Sparkles, Key, 
+  Play, Coins, ShoppingBag, Check, Lock,
+  Search, ChevronLeft, ChevronRight, RotateCcw
+} from 'lucide-react';
+
+// --- SOUND UTILITY (Web Audio API) ---
+class SoundManager {
+  private ctx: AudioContext | null = null;
+  public enabled: boolean = true;
+
+  private init() {
+    if (!this.ctx && typeof window !== 'undefined') {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+  }
+
+  playMunch() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(640, this.ctx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.05);
+  }
+
+  playKey() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(587.33, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, this.ctx.currentTime + 0.15);
+    gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.15);
+  }
+
+  playWin() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.1);
+      gain.gain.setValueAtTime(0.2, this.ctx.currentTime + idx * 0.1);
+      gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + idx * 0.1 + 0.25);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(this.ctx.currentTime + idx * 0.1);
+      osc.stop(this.ctx.currentTime + idx * 0.1 + 0.25);
+    });
+  }
+
+  playBuy() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.2);
+    gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.2);
+  }
+}
+
+const soundManager = new SoundManager();
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+type Theme = 'arcade' | 'neon' | 'retro';
+
+type SkinCategory = 'creatures' | 'scifi' | 'food' | 'fantasy' | 'nature';
+type SkinRarity = 'Common' | 'Rare' | 'Epic' | 'Mythic';
+
+interface Skin {
+  id: string;
+  name: string;
+  price: number;
+  style: string;
+  emoji: string;
+  category: SkinCategory;
+  rarity: SkinRarity;
+}
+
+const AURA_STYLES = [
+  'bg-yellow-400/20 shadow-yellow-400/60',
+  'bg-cyan-400/20 shadow-cyan-400/60',
+  'bg-pink-400/20 shadow-pink-400/60',
+  'bg-amber-300/20 shadow-amber-300/60',
+  'bg-emerald-400/20 shadow-emerald-400/60',
+  'bg-violet-400/20 shadow-violet-400/60',
+];
+
+// First 55 existing characters (preserved IDs skin_0 .. skin_54)
+const BASE_EMOJIS = [
+  '🟡', '🔵', '🟣', '⭐', '👾', '🤖', '👻', '👽', '🎃', '🐱', '🐉', '🦊', '🐯', '🦁', '🦄', '🐼', '🐨', '🐸', '🐙', '🦀', 
+  '🚀', '🛸', '⚡', '🔥', '💎', '🍕', '🍔', '🍦', '🍭', '👑', '🔮', '🍀', '🪐', '🌟', '💫', '💥', '🧨', '💣', '🌀', '🛡️', 
+  '⚔️', '🏹', '🪄', '🧪', '🧬', '🦾', '🦖', '🦕', '🐢', '🐍', '🦋', '🐝', '🐞', '🐬', '🐳'
+];
+
+const BASE_NAMES = [
+  'Classic Yellow', 'Neon Cyan', 'Magenta Pinky', 'Gold Champion', 'Space Invader', 'Cyber Bot', 'Ghostly Spirit', 'Alien Scout', 'Spooky Pumpkin', 'Shadow Cat', 
+  'Fire Dragon', 'Swift Fox', 'Tiger Stripe', 'Lion Heart', 'Rainbow Unicorn', 'Bamboo Panda', 'Eucalyptus Koala', 'Jump Frog', 'Deep Octopus', 'Ocean Crab',
+  'Rocket Ship', 'UFO Pilot', 'Electric Spark', 'Inferno Flame', 'Diamond Core', 'Pepperoni Pizza', 'Cheesy Burger', 'Ice Cream Scoop', 'Sweet Lollipop', 'Royal Crown',
+  'Mystic Orb', 'Lucky Clover', 'Saturn Ring', 'Super Star', 'Shooting Star', 'Cosmic Blast', 'Dynamite Stick', 'Time Bomb', 'Vortex Swirl', 'Iron Shield',
+  'Blade Knight', 'Elven Archer', 'Wizard Wand', 'Potion Brew', 'DNA Helix', 'Android X', 'T-Rex Roar', 'Brachio Longneck', 'Turtle Shell', 'Viper Scale',
+  'Morph Butterfly', 'Bumble Bee', 'Lady Bug', 'Ocean Dolphin', 'Blue Whale'
+];
+
+const BASE_CATEGORIES: SkinCategory[] = [
+  'scifi', 'scifi', 'scifi', 'fantasy', 'scifi', 'scifi', 'fantasy', 'scifi', 'fantasy', 'creatures',
+  'creatures', 'creatures', 'creatures', 'creatures', 'creatures', 'creatures', 'creatures', 'creatures', 'creatures', 'creatures',
+  'scifi', 'scifi', 'nature', 'nature', 'nature', 'food', 'food', 'food', 'food', 'fantasy',
+  'fantasy', 'nature', 'scifi', 'scifi', 'scifi', 'scifi', 'fantasy', 'fantasy', 'nature', 'fantasy',
+  'fantasy', 'fantasy', 'fantasy', 'fantasy', 'scifi', 'scifi', 'creatures', 'creatures', 'creatures', 'creatures',
+  'creatures', 'creatures', 'creatures', 'creatures', 'creatures'
+];
+
+const BASE_SKINS: Skin[] = BASE_NAMES.map((name, i) => {
+  const price = i === 0 ? 0 : (i + 1) * 100;
+  const rarity: SkinRarity = price === 0 || price <= 300 ? 'Common' : price <= 900 ? 'Rare' : price <= 2500 ? 'Epic' : 'Mythic';
+  return {
+    id: `skin_${i}`,
+    name,
+    price,
+    style: AURA_STYLES[i % AURA_STYLES.length],
+    emoji: BASE_EMOJIS[i],
+    category: BASE_CATEGORIES[i],
+    rarity,
+  };
+});
+
+// 500 additional deterministic characters (skin_55 .. skin_554) across 5 categories (100 per category)
+const CATEGORY_POOLS: Record<SkinCategory, { prefixes: string[]; nouns: { label: string; emoji: string }[] }> = {
+  creatures: {
+    prefixes: ['Turbo', 'Shadow', 'Golden', 'Arctic', 'Emerald', 'Crimson', 'Cosmic', 'Velvet', 'Iron', 'Wild'],
+    nouns: [
+      { label: 'Penguin', emoji: '🐧' },
+      { label: 'Owl', emoji: '🦉' },
+      { label: 'Wolf', emoji: '🐺' },
+      { label: 'Shark', emoji: '🦈' },
+      { label: 'Eagle', emoji: '🦅' },
+      { label: 'Scorpion', emoji: '🦂' },
+      { label: 'Raccoon', emoji: '🦝' },
+      { label: 'Flamingo', emoji: '🦩' },
+      { label: 'Hedgehog', emoji: '🦔' },
+      { label: 'Phoenix', emoji: '🐦‍🔥' },
+    ],
+  },
+  scifi: {
+    prefixes: ['Hyper', 'Quantum', 'Orbital', 'Neon', 'Cyber', 'Plasma', 'Solar', 'Lunar', 'Astro', 'Omega'],
+    nouns: [
+      { label: 'Droid', emoji: '🤖' },
+      { label: 'Satellite', emoji: '🛰️' },
+      { label: 'Comet', emoji: '☄️' },
+      { label: 'Laser', emoji: '🔦' },
+      { label: 'Chip', emoji: '💾' },
+      { label: 'Radar', emoji: '📡' },
+      { label: 'Battery', emoji: '🔋' },
+      { label: 'Rocket', emoji: '🚀' },
+      { label: 'Saucer', emoji: '🛸' },
+      { label: 'Galaxy', emoji: '🌌' },
+    ],
+  },
+  food: {
+    prefixes: ['Glazed', 'Spicy', 'Crispy', 'Golden', 'Frosted', 'Royal', 'Toasted', 'Berry', 'Honey', 'Mega'],
+    nouns: [
+      { label: 'Taco', emoji: '🌮' },
+      { label: 'Donut', emoji: '🍩' },
+      { label: 'Ramen', emoji: '🍜' },
+      { label: 'Sushi', emoji: '🍣' },
+      { label: 'Waffle', emoji: '🧇' },
+      { label: 'Croissant', emoji: '🥐' },
+      { label: 'Cupcake', emoji: '🧁' },
+      { label: 'Avocado', emoji: '🥑' },
+      { label: 'Pretzel', emoji: '🥨' },
+      { label: 'Boba', emoji: '🧋' },
+    ],
+  },
+  fantasy: {
+    prefixes: ['Ancient', 'Arcane', 'Mystic', 'Cursed', 'Sacred', 'Obsidian', 'Runic', 'Celestial', 'Shadow', 'Titan'],
+    nouns: [
+      { label: 'Trident', emoji: '🔱' },
+      { label: 'Dagger', emoji: '🗡️' },
+      { label: 'Valkyrie', emoji: '🪽' },
+      { label: 'Genie', emoji: '🧞' },
+      { label: 'Mage', emoji: '🧙' },
+      { label: 'Crown', emoji: '👑' },
+      { label: 'Scroll', emoji: '📜' },
+      { label: 'Chalice', emoji: '🏆' },
+      { label: 'Ring', emoji: '💍' },
+      { label: 'Castle', emoji: '🏰' },
+    ],
+  },
+  nature: {
+    prefixes: ['Blazing', 'Frost', 'Thunder', 'Breeze', 'Prism', 'Glacier', 'Volcanic', 'Verdant', 'Starlight', 'Storm'],
+    nouns: [
+      { label: 'Lotus', emoji: '🪷' },
+      { label: 'Crystal', emoji: '💎' },
+      { label: 'Cyclone', emoji: '🌪️' },
+      { label: 'Maple', emoji: '🍁' },
+      { label: 'Cactus', emoji: '🌵' },
+      { label: 'Bolt', emoji: '⚡' },
+      { label: 'Wave', emoji: '🌊' },
+      { label: 'Snowflake', emoji: '❄️' },
+      { label: 'Comet', emoji: '🌠' },
+      { label: 'Mushroom', emoji: '🍄' },
+    ],
+  },
+};
+
+const EXTRA_SKINS: Skin[] = (() => {
+  const result: Skin[] = [];
+  const categories: SkinCategory[] = ['creatures', 'scifi', 'food', 'fantasy', 'nature'];
+  let idx = 55;
+
+  for (const category of categories) {
+    const pool = CATEGORY_POOLS[category];
+    for (let p = 0; p < pool.prefixes.length; p++) {
+      for (let n = 0; n < pool.nouns.length; n++) {
+        const localIndex = result.length; // 0 .. 499
+        // Distribute across Common (50-300), Rare (350-900), Epic (1000-2500), Mythic (3000-5000)
+        const tierSlot = (p * pool.nouns.length + n) % 10;
+        let rarity: SkinRarity = 'Common';
+        let price = 100;
+        if (tierSlot <= 3) {
+          rarity = 'Common';
+          price = 50 + ((localIndex % 6) * 50); // 50 .. 300
+        } else if (tierSlot <= 6) {
+          rarity = 'Rare';
+          price = 350 + ((localIndex % 6) * 100); // 350 .. 850
+        } else if (tierSlot <= 8) {
+          rarity = 'Epic';
+          price = 1000 + ((localIndex % 4) * 500); // 1000 .. 2500
+        } else {
+          rarity = 'Mythic';
+          price = 3000 + ((localIndex % 5) * 500); // 3000 .. 5000
+        }
+
+        result.push({
+          id: `skin_${idx}`,
+          name: `${pool.prefixes[p]} ${pool.nouns[n].label}`,
+          price,
+          style: AURA_STYLES[idx % AURA_STYLES.length],
+          emoji: pool.nouns[n].emoji,
+          category,
+          rarity,
+        });
+        idx++;
+      }
+    }
+  }
+  return result;
+})();
+
+const SKINS: Skin[] = [...BASE_SKINS, ...EXTRA_SKINS];
+
+const SHOP_CATEGORIES: { id: 'all' | 'unlocked' | SkinCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'unlocked', label: 'Unlocked' },
+  { id: 'creatures', label: 'Creatures' },
+  { id: 'scifi', label: 'Space & Sci-Fi' },
+  { id: 'food', label: 'Food & Treats' },
+  { id: 'fantasy', label: 'Fantasy & Gear' },
+  { id: 'nature', label: 'Nature' },
+];
+
+const ITEMS_PER_PAGE = 24;
+
+const THEME_STYLES: Record<Theme, { name: string; bg: string; wall: string; dot: string }> = {
+  arcade: {
+    name: 'Classic Arcade',
+    bg: 'bg-black text-amber-300',
+    wall: 'bg-blue-900 border-blue-700 shadow-blue-950',
+    dot: 'bg-amber-200',
+  },
+  neon: {
+    name: 'Neon Cyber',
+    bg: 'bg-slate-950 text-cyan-300',
+    wall: 'bg-fuchsia-950 border-fuchsia-800 shadow-fuchsia-950',
+    dot: 'bg-fuchsia-300',
+  },
+  retro: {
+    name: 'Retro Matrix',
+    bg: 'bg-zinc-950 text-emerald-300',
+    wall: 'bg-emerald-950 border-emerald-800',
+    dot: 'bg-yellow-300',
+  }
+};
+
+const BASE_PACMAN_MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+  [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+  [1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+  [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+  [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+  [1,1,1,1,0,1,1,1,2,1,2,1,1,1,0,1,1,1,1],
+  [2,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,2],
+  [1,1,1,1,0,1,2,1,1,3,1,1,2,1,0,1,1,1,1],
+  [1,1,1,1,0,1,2,1,1,1,1,1,2,1,0,1,1,1,1],
+  [1,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,1],
+  [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+  [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+  [1,0,1,1,0,1,0,0,0,2,0,0,0,1,0,1,1,0,1],
+  [1,4,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,4,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+
+interface VirtualJoystickProps {
+  label: string;
+  activeGame: boolean;
+  onMove: (dx: number, dy: number) => boolean;
+}
+
+function VirtualJoystick({ label, activeGame, onMove }: VirtualJoystickProps) {
+  const baseRef = useRef<HTMLDivElement | null>(null);
+  const [offset, setOffset] = useState<Position>({ x: 0, y: 0 });
+  const [active, setActive] = useState<boolean>(false);
+  const dirRef = useRef<Position | null>(null);
+  const speedMsRef = useRef<number>(195);
+  const lastStepTimeRef = useRef<number>(0);
+  const onMoveRef = useRef(onMove);
+
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  }, [onMove]);
+
+  useEffect(() => {
+    if (!active || !activeGame) return;
+    let frameId: number;
+    const loop = (now: number) => {
+      const dir = dirRef.current;
+      if (dir && now - lastStepTimeRef.current >= speedMsRef.current) {
+        lastStepTimeRef.current = now;
+        onMoveRef.current(dir.x, dir.y);
+      }
+      frameId = requestAnimationFrame(loop);
+    };
+    frameId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frameId);
+  }, [active, activeGame]);
+
+  useEffect(() => {
+    if (!activeGame) {
+      setActive(false);
+      setOffset({ x: 0, y: 0 });
+      dirRef.current = null;
+    }
+  }, [activeGame]);
+
+  const updateFromPointer = (clientX: number, clientY: number) => {
+    const base = baseRef.current;
+    if (!base) return;
+    const rect = base.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const dx = clientX - centerX;
+    const dy = clientY - centerY;
+    const maxRadius = rect.width * 0.32;
+    const dist = Math.hypot(dx, dy);
+
+    const clampedX = dist > maxRadius ? (dx / dist) * maxRadius : dx;
+    const clampedY = dist > maxRadius ? (dy / dist) * maxRadius : dy;
+    setOffset({ x: clampedX, y: clampedY });
+
+    const deadzone = rect.width * 0.1;
+    if (dist < deadzone) {
+      dirRef.current = null;
+      return;
+    }
+
+    // Smooth, steady pace: gentle push = 225ms/tile, full tilt = 175ms/tile
+    const ratio = Math.min(1, (dist - deadzone) / (maxRadius - deadzone));
+    speedMsRef.current = Math.round(225 - ratio * 50);
+
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    const prevDir = dirRef.current;
+
+    // 4-way cardinal snap with hysteresis so hovering near 45 deg doesn't flicker
+    let nextDir: Position;
+    if (prevDir && prevDir.x !== 0 && absX + 6 >= absY) {
+      nextDir = { x: dx > 0 ? 1 : -1, y: 0 };
+    } else if (prevDir && prevDir.y !== 0 && absY + 6 >= absX) {
+      nextDir = { x: 0, y: dy > 0 ? 1 : -1 };
+    } else if (absX >= absY) {
+      nextDir = { x: dx > 0 ? 1 : -1, y: 0 };
+    } else {
+      nextDir = { x: 0, y: dy > 0 ? 1 : -1 };
+    }
+
+    dirRef.current = nextDir;
+
+    // Immediate first step when engaging from center so response feels instant without burst-stepping
+    if (!prevDir) {
+      const now = performance.now();
+      if (now - lastStepTimeRef.current >= 150) {
+        lastStepTimeRef.current = now;
+        onMoveRef.current(nextDir.x, nextDir.y);
+      }
+    }
+  };
+
+  const reset = () => {
+    setActive(false);
+    setOffset({ x: 0, y: 0 });
+    dirRef.current = null;
+  };
+
+  return (
+    <div className="select-none shrink-0 pointer-events-auto">
+      <div
+        ref={baseRef}
+        role="application"
+        aria-label={label}
+        onPointerDown={e => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setActive(true);
+          updateFromPointer(e.clientX, e.clientY);
+        }}
+        onPointerMove={e => {
+          if (!active) return;
+          updateFromPointer(e.clientX, e.clientY);
+        }}
+        onPointerUp={reset}
+        onPointerCancel={reset}
+        onLostPointerCapture={reset}
+        className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center transition-all duration-150 ${
+          active
+            ? 'bg-white/15 border-white/55 opacity-95 shadow-[0_0_24px_rgba(255,255,255,0.15)]'
+            : 'bg-white/5 border-white/25 opacity-60 hover:opacity-85'
+        }`}
+      >
+        {/* Smooth Roblox / Minecraft style translucent inner thumb circle */}
+        <div
+          className={`w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full border shadow-lg pointer-events-none ${
+            active
+              ? 'bg-white/65 border-white/90 scale-105'
+              : 'bg-white/35 border-white/55 transition-transform duration-150 ease-out'
+          }`}
+          style={{
+            transform: `translate(${offset.x}px, ${offset.y}px)`,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [theme, setTheme] = useState<Theme>('arcade');
+  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop'>('menu');
+  const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
+  const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
+  const prevPlayerPosRef = useRef<Position>({ x: 9, y: 13 });
+  const isTunnelJump =
+    Math.abs(playerPos.x - prevPlayerPosRef.current.x) > 1 ||
+    Math.abs(playerPos.y - prevPlayerPosRef.current.y) > 1;
+  useEffect(() => {
+    prevPlayerPosRef.current = playerPos;
+  }, [playerPos]);
+  const exitPos: Position = { x: 9, y: 8 };
+  const [dotsRemaining, setDotsRemaining] = useState<number>(0);
+  const [totalDots, setTotalDots] = useState<number>(0);
+  const [keysHeld, setKeysHeld] = useState<number>(0);
+  const totalKeysNeeded = 2;
+  const [score, setScore] = useState<number>(0);
+  const [pacCoins, setPacCoins] = useState<number>(2222);
+  const [coinsEarnedThisRun, setCoinsEarnedThisRun] = useState<number>(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [notification, setNotification] = useState<string | null>(null);
+
+  // Shop state
+  const [unlockedSkins, setUnlockedSkins] = useState<string[]>(['skin_0']);
+  const [selectedSkin, setSelectedSkin] = useState<string>('skin_0');
+  const [shopSearch, setShopSearch] = useState<string>('');
+  const [shopCategory, setShopCategory] = useState<'all' | 'unlocked' | SkinCategory>('all');
+  const [shopPage, setShopPage] = useState<number>(1);
+
+  useEffect(() => {
+    const savedCoins = localStorage.getItem('pac_coins');
+    let currentCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
+    if (isNaN(currentCoins)) currentCoins = 0;
+
+    if (!localStorage.getItem('pac_grant_2222')) {
+      currentCoins += 2222;
+      localStorage.setItem('pac_coins', currentCoins.toString());
+      localStorage.setItem('pac_grant_2222', 'true');
+    }
+    setPacCoins(currentCoins);
+
+    const savedUnlocked = localStorage.getItem('pac_unlocked_skins');
+    if (savedUnlocked) {
+      try { setUnlockedSkins(JSON.parse(savedUnlocked)); } catch (e) {}
+    }
+    const savedSelected = localStorage.getItem('pac_selected_skin');
+    if (savedSelected) {
+      try { setSelectedSkin(savedSelected); } catch (e) {}
+    }
+  }, []);
+
+  const addCoins = (amount: number) => {
+    setPacCoins(prev => {
+      const next = prev + amount;
+      localStorage.setItem('pac_coins', next.toString());
+      return next;
+    });
+    setCoinsEarnedThisRun(prev => prev + amount);
+  };
+
+  const buySkin = (skin: Skin) => {
+    if (unlockedSkins.includes(skin.id)) {
+      setSelectedSkin(skin.id);
+      localStorage.setItem('pac_selected_skin', skin.id);
+      soundManager.playKey();
+      showNotification(`Equipped skin: ${skin.name}`);
+      return;
+    }
+
+    if (pacCoins >= skin.price) {
+      const newCoins = pacCoins - skin.price;
+      setPacCoins(newCoins);
+      localStorage.setItem('pac_coins', newCoins.toString());
+
+      const newUnlocked = [...unlockedSkins, skin.id];
+      setUnlockedSkins(newUnlocked);
+      localStorage.setItem('pac_unlocked_skins', JSON.stringify(newUnlocked));
+
+      setSelectedSkin(skin.id);
+      localStorage.setItem('pac_selected_skin', skin.id);
+
+      soundManager.playBuy();
+      showNotification(`Unlocked & equipped ${skin.name}!`);
+    } else {
+      soundManager.playKey();
+      showNotification(`Not enough PAC coins! Need ${skin.price} PAC.`);
+    }
+  };
+
+  const showNotification = (msg: string) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  const initGame = () => {
+    let count = 0;
+    const newMap = BASE_PACMAN_MAP.map((row) => row.map((cell) => {
+      if (cell === 0) count++;
+      return cell;
+    }));
+
+    setMap(newMap);
+    setTotalDots(count);
+    setDotsRemaining(count);
+    setPlayerPos({ x: 9, y: 13 });
+    setKeysHeld(0);
+    setScore(0);
+    setCoinsEarnedThisRun(0);
+    setGameState('playing');
+    soundManager.enabled = soundEnabled;
+    showNotification('Collect 2 keys and reach the center exit portal!');
+  };
+
+  const movePlayer = useCallback((dx: number, dy: number): boolean => {
+    if (gameState !== 'playing') return false;
+
+    let nx = playerPos.x + dx;
+    let ny = playerPos.y + dy;
+
+    if (nx < 0) nx = map[0].length - 1;
+    if (nx >= map[0].length) nx = 0;
+
+    if (ny >= 0 && ny < map.length && nx >= 0 && nx < map[0].length) {
+      const cell = map[ny][nx];
+
+      if (cell !== 1) {
+        setPlayerPos({ x: nx, y: ny });
+
+        if (cell === 0) {
+          soundManager.playMunch();
+          setMap(prev => prev.map((r, rIdx) => r.map((c, cIdx) => (rIdx === ny && cIdx === nx ? 2 : c))));
+          setDotsRemaining(d => d - 1);
+          setScore(s => s + 10);
+        }
+
+        if (cell === 4) {
+          soundManager.playKey();
+          setMap(prev => prev.map((r, rIdx) => r.map((c, cIdx) => (rIdx === ny && cIdx === nx ? 2 : c))));
+          const nextKeys = keysHeld + 1;
+          setKeysHeld(nextKeys);
+          setScore(s => s + 100);
+          addCoins(50);
+          showNotification(`Key collected! (+50 PAC, ${nextKeys}/${totalKeysNeeded})`);
+        }
+
+        if (cell === 3) {
+          if (keysHeld >= totalKeysNeeded) {
+            soundManager.playWin();
+            addCoins(200);
+            setGameState('won');
+            showNotification('Victory! Reached exit portal! (+200 PAC)');
+          } else {
+            showNotification(`Exit portal is locked! Collect ${totalKeysNeeded - keysHeld} more key(s).`);
+          }
+        }
+        return true;
+      }
+    }
+    return false;
+  }, [gameState, playerPos, map, keysHeld, totalKeysNeeded]);
+
+  const movePlayerRef = useRef(movePlayer);
+  useEffect(() => {
+    movePlayerRef.current = movePlayer;
+  }, [movePlayer]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (gameState !== 'playing') return;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) {
+        e.preventDefault();
+        movePlayer(0, -1);
+      } else if (['ArrowDown', 'KeyS'].includes(e.code)) {
+        e.preventDefault();
+        movePlayer(0, 1);
+      } else if (['ArrowLeft', 'KeyA'].includes(e.code)) {
+        e.preventDefault();
+        movePlayer(-1, 0);
+      } else if (['ArrowRight', 'KeyD'].includes(e.code)) {
+        e.preventDefault();
+        movePlayer(1, 0);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [gameState, movePlayer]);
+
+  const style = THEME_STYLES[theme];
+  const activeSkinObj = SKINS.find(s => s.id === selectedSkin) || SKINS[0];
+
+  return (
+    <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500`}>
+      {notification && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-amber-400 text-stone-950 px-5 py-2.5 rounded-xl shadow-2xl font-bold flex items-center gap-2 animate-bounce">
+          <Sparkles className="w-5 h-5" />
+          <span>{notification}</span>
+        </div>
+      )}
+
+      <header className="flex items-center justify-between gap-8 px-6 py-4 border-b border-stone-800 bg-stone-900/60 backdrop-blur-md sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-amber-600 flex items-center justify-center shadow-lg">
+            <Compass className="w-6 h-6 text-stone-950" />
+          </div>
+          <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-yellow-400 to-amber-500 bg-clip-text text-transparent whitespace-nowrap">
+            PACMAZZE
+          </span>
+        </div>
+
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-300">
+          <button onClick={() => setGameState('menu')} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Lobby</button>
+          <button onClick={() => setGameState('shop')} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Character Shop ({SKINS.length})</button>
+          <button onClick={initGame} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Start Game</button>
+        </nav>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums">
+            <Coins className="w-4 h-4" />
+            <span>{pacCoins.toLocaleString()} PAC</span>
+          </div>
+
+          <button 
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              soundManager.enabled = next;
+            }} 
+            className="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300"
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-yellow-400" /> : <VolumeX className="w-4 h-4 text-stone-500" />}
+          </button>
+          {gameState === 'playing' && (
+            <button 
+              onClick={() => setGameState('menu')}
+              className="px-4 py-2 text-xs font-semibold text-stone-950 bg-yellow-400 rounded-xl hover:bg-yellow-300"
+            >
+              Quit
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full">
+        {gameState === 'menu' && (
+          <div className="w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
+            <div className="w-20 h-20 rounded-full bg-yellow-400/20 border border-yellow-400/40 flex items-center justify-center mx-auto shadow-lg text-4xl">
+              <span>{activeSkinObj.emoji}</span>
+            </div>
+            <div>
+              <h1 className="text-3xl font-black">PACMAZZE</h1>
+              <p className="text-stone-400 text-sm mt-2">
+                Choose from {SKINS.length} unique characters in the shop, collect keys, and reach the exit portal!
+              </p>
+            </div>
+
+            <div className="space-y-3 text-left">
+              <label className="text-xs font-semibold uppercase tracking-wider text-stone-400">Select Arcade Theme</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(THEME_STYLES) as Theme[]).map(t => (
+                  <button
+                    key={t}
+                    onClick={() => setTheme(t)}
+                    className={`p-3 rounded-xl border text-xs font-semibold transition-all ${theme === t ? 'border-yellow-400 bg-yellow-400/10 text-yellow-300' : 'border-stone-800 bg-stone-950 text-stone-400'}`}
+                  >
+                    {THEME_STYLES[t].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button 
+                onClick={initGame}
+                className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2"
+              >
+                <Play className="w-5 h-5 fill-stone-950" />
+                <span>Start PACMAZZE</span>
+              </button>
+              <button 
+                onClick={() => setGameState('shop')}
+                className="px-6 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                <ShoppingBag className="w-5 h-5 text-yellow-400" />
+                <span>Shop ({SKINS.length})</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'shop' && (() => {
+          const query = shopSearch.trim().toLowerCase();
+          const filteredSkins = SKINS.filter(skin => {
+            if (shopCategory === 'unlocked' && !unlockedSkins.includes(skin.id)) return false;
+            if (shopCategory !== 'all' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
+            if (query && !skin.name.toLowerCase().includes(query) && !skin.rarity.toLowerCase().includes(query)) return false;
+            return true;
+          });
+
+          const totalPages = Math.max(1, Math.ceil(filteredSkins.length / ITEMS_PER_PAGE));
+          const safePage = Math.min(shopPage, totalPages);
+          const startIdx = (safePage - 1) * ITEMS_PER_PAGE;
+          const visibleSkins = filteredSkins.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+          return (
+            <div className="w-full max-w-5xl bg-stone-900 border border-stone-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-yellow-500/20 flex items-center justify-center">
+                    <ShoppingBag className="w-6 h-6 text-yellow-400" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black">Character Wardrobe</h2>
+                    <p className="text-xs text-stone-400 tabular-nums">
+                      {unlockedSkins.length} / {SKINS.length} Unlocked &middot; {filteredSkins.length} Showing
+                    </p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setGameState('menu')}
+                  className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  Back to Lobby
+                </button>
+              </div>
+
+              {/* Search & Category Filters */}
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={shopSearch}
+                    onChange={e => {
+                      setShopSearch(e.target.value);
+                      setShopPage(1);
+                    }}
+                    placeholder={`Search ${SKINS.length} characters by name or rarity...`}
+                    className="w-full bg-stone-950 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {SHOP_CATEGORIES.map(cat => (
+                    <button
+                      key={cat.id}
+                      onClick={() => {
+                        setShopCategory(cat.id);
+                        setShopPage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        shopCategory === cat.id
+                          ? 'bg-yellow-400 text-stone-950'
+                          : 'bg-stone-950 text-stone-400 hover:text-stone-200 border border-stone-800'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Character Grid or Empty State */}
+              {visibleSkins.length === 0 ? (
+                <div className="py-12 text-center space-y-3 border border-dashed border-stone-800 rounded-2xl">
+                  <p className="text-sm text-stone-400">No characters match your current filter.</p>
+                  <button
+                    onClick={() => {
+                      setShopSearch('');
+                      setShopCategory('all');
+                      setShopPage(1);
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Filters</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {visibleSkins.map(skin => {
+                    const isUnlocked = unlockedSkins.includes(skin.id);
+                    const isSelected = selectedSkin === skin.id;
+
+                    return (
+                      <div 
+                        key={skin.id}
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 transition-all ${isSelected ? 'border-yellow-400 bg-yellow-400/10' : 'border-stone-800 bg-stone-950/60'}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-11 h-11 rounded-xl bg-stone-900 flex items-center justify-center text-xl shadow-inner shrink-0 ${skin.style}`}>
+                            {skin.emoji}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-xs text-stone-100 truncate">{skin.name}</div>
+                            <div className="text-[11px] text-stone-400 mt-0.5 flex items-center gap-1.5 truncate tabular-nums">
+                              <span>{skin.rarity}</span>
+                              <span aria-hidden="true">&middot;</span>
+                              <span className="text-yellow-400 font-semibold">
+                                {skin.price === 0 ? 'Free' : `${skin.price.toLocaleString()} PAC`}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => buySkin(skin)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shrink-0 whitespace-nowrap ${
+                            isSelected 
+                              ? 'bg-yellow-400 text-stone-950 shadow-md shadow-yellow-400/20' 
+                              : isUnlocked 
+                                ? 'bg-stone-800 hover:bg-stone-700 text-stone-200' 
+                                : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 shadow-md'
+                          }`}
+                        >
+                          {isSelected ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Equipped</span>
+                            </>
+                          ) : isUnlocked ? (
+                            <span>Equip</span>
+                          ) : (
+                            <>
+                              <Lock className="w-3 h-3" />
+                              <span>Unlock</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-2 border-t border-stone-800">
+                  <button
+                    disabled={safePage <= 1}
+                    onClick={() => setShopPage(p => Math.max(1, p - 1))}
+                    className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Previous</span>
+                  </button>
+                  <span className="text-xs font-semibold text-stone-400 tabular-nums">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    disabled={safePage >= totalPages}
+                    onClick={() => setShopPage(p => Math.min(totalPages, p + 1))}
+                    className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {gameState === 'playing' && (
+          <div className="flex flex-col items-center space-y-4">
+            <div className="flex items-center gap-8 bg-stone-900/90 border border-stone-800 rounded-2xl px-6 py-3 shadow-lg text-sm font-bold">
+              <div className="flex items-center gap-2">
+                <span className="text-yellow-400">SCORE:</span>
+                <span className="tabular-nums">{score}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Key className="w-4 h-4 text-amber-400" />
+                <span className="tabular-nums">{keysHeld} / {totalKeysNeeded}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-amber-400">DOTS:</span>
+                <span className="tabular-nums">{dotsRemaining}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center">
+              <div className="p-3 bg-stone-900 border border-stone-800 rounded-3xl shadow-2xl">
+                <div className="bg-black p-2 rounded-2xl relative">
+                  <div className="relative">
+                    <div 
+                      className="grid gap-[1px]"
+                      style={{ gridTemplateColumns: `repeat(${map[0].length}, minmax(0, 1fr))` }}
+                    >
+                      {map.map((row, y) =>
+                        row.map((cell, x) => {
+                          const isExit = cell === 3;
+                          const isDot = cell === 0;
+                          const isKey = cell === 4;
+                          const isWall = cell === 1;
+
+                          return (
+                            <div
+                              key={`${x}-${y}`}
+                              className={`w-4 h-4 sm:w-6 sm:h-6 rounded-sm flex items-center justify-center relative ${
+                                isWall ? style.wall : 'bg-stone-950/80'
+                              }`}
+                            >
+                              {isDot && <div className={`w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full ${style.dot}`} />}
+                              {isKey && <Key className="w-3.5 h-3.5 text-amber-400 animate-bounce z-10" />}
+                              {isExit && <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/80 animate-pulse z-10" title="Exit Portal" />}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Smoothly gliding player overlay */}
+                    <div
+                      className="absolute pointer-events-none flex items-center justify-center z-20"
+                      style={{
+                        width: `calc((100% - ${map[0].length - 1}px) / ${map[0].length})`,
+                        height: `calc((100% - ${map.length - 1}px) / ${map.length})`,
+                        left: `calc((100% + 1px) * ${playerPos.x} / ${map[0].length})`,
+                        top: `calc((100% + 1px) * ${playerPos.y} / ${map.length})`,
+                        transition: isTunnelJump ? 'none' : 'left 170ms linear, top 170ms linear',
+                      }}
+                    >
+                      <div
+                        className={`w-4 h-4 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-xs shadow-lg ${activeSkinObj.style}`}
+                        title={activeSkinObj.name}
+                      >
+                        {activeSkinObj.emoji}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* In-map translucent left joystick */}
+                  <div className="absolute inset-0 pointer-events-none z-30 flex items-end justify-start p-2 sm:p-3">
+                    <VirtualJoystick
+                      label="Left Joystick"
+                      activeGame={gameState === 'playing'}
+                      onMove={(dx, dy) => movePlayerRef.current(dx, dy)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'won' && (
+          <div className="w-full max-w-md bg-stone-900 border border-stone-800 rounded-3xl p-8 text-center space-y-6 shadow-2xl">
+            <div className="w-16 h-16 bg-emerald-500/20 border border-emerald-500/40 rounded-2xl mx-auto flex items-center justify-center shadow-lg">
+              <Trophy className="w-8 h-8 text-emerald-400" />
+            </div>
+            <div>
+              <h2 className="text-3xl font-black text-emerald-400">Victory!</h2>
+              <p className="text-stone-400 text-sm mt-1">You collected the keys and reached the exit portal.</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 py-4 border-y border-stone-800">
+              <div>
+                <div className="text-2xl font-bold tabular-nums text-stone-100">{score}</div>
+                <div className="text-xs text-stone-400">Score</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold tabular-nums text-yellow-400">+{coinsEarnedThisRun}</div>
+                <div className="text-xs text-stone-400">PAC Earned</div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button 
+                onClick={initGame}
+                className="flex-1 py-3.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl"
+              >
+                Play Again
+              </button>
+              <button 
+                onClick={() => setGameState('menu')}
+                className="px-6 py-3.5 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-xl"
+              >
+                Lobby
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
+        PACMAZZE &middot; Built with React & Tailwind CSS
+      </footer>
+    </div>
+  );
+}
