@@ -7,7 +7,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Compass, Trophy, Volume2, VolumeX, Sparkles, Key, 
   Play, Coins, ShoppingBag, Check, Lock,
-  Search, ChevronLeft, ChevronRight, RotateCcw
+  Search, ChevronLeft, ChevronRight, RotateCcw,
+  Users, UserPlus, Pencil, Trash2
 } from 'lucide-react';
 
 // --- SOUND UTILITY (Web Audio API) ---
@@ -114,6 +115,104 @@ interface Skin {
   emoji: string;
   category: SkinCategory;
   rarity: SkinRarity;
+}
+
+interface PlayerProfile {
+  id: string;
+  username: string;
+  pacCoins: number;
+  unlockedSkins: string[];
+  selectedSkin: string;
+  highScore: number;
+  wins: number;
+}
+
+const STORAGE_PLAYERS_KEY = 'pac_players';
+const STORAGE_ACTIVE_PLAYER_KEY = 'pac_active_player_id';
+
+function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: string } {
+  if (typeof window === 'undefined') {
+    return {
+      players: [
+        {
+          id: 'player_1',
+          username: 'Player 1',
+          pacCoins: 2222,
+          unlockedSkins: ['skin_0'],
+          selectedSkin: 'skin_0',
+          highScore: 0,
+          wins: 0,
+        },
+      ],
+      activePlayerId: 'player_1',
+    };
+  }
+
+  const savedPlayersRaw = localStorage.getItem(STORAGE_PLAYERS_KEY);
+  const savedActiveId = localStorage.getItem(STORAGE_ACTIVE_PLAYER_KEY);
+
+  if (savedPlayersRaw) {
+    try {
+      const parsed = JSON.parse(savedPlayersRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const sanitized: PlayerProfile[] = parsed.map((p: Partial<PlayerProfile>, idx: number) => ({
+          id: typeof p.id === 'string' && p.id ? p.id : `player_${idx + 1}`,
+          username: typeof p.username === 'string' && p.username.trim() ? p.username.trim() : `Player ${idx + 1}`,
+          pacCoins: typeof p.pacCoins === 'number' && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
+          unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ['skin_0'],
+          selectedSkin: typeof p.selectedSkin === 'string' && p.selectedSkin ? p.selectedSkin : 'skin_0',
+          highScore: typeof p.highScore === 'number' && !isNaN(p.highScore) ? p.highScore : 0,
+          wins: typeof p.wins === 'number' && !isNaN(p.wins) ? p.wins : 0,
+        }));
+        const activeExists = sanitized.some(p => p.id === savedActiveId);
+        return {
+          players: sanitized,
+          activePlayerId: activeExists && savedActiveId ? savedActiveId : sanitized[0].id,
+        };
+      }
+    } catch (e) {}
+  }
+
+  // Migrate legacy single-player localStorage keys into Player 1
+  const savedCoins = localStorage.getItem('pac_coins');
+  let initialCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
+  if (isNaN(initialCoins)) initialCoins = 0;
+
+  if (!localStorage.getItem('pac_grant_2222')) {
+    initialCoins += 2222;
+    localStorage.setItem('pac_coins', initialCoins.toString());
+    localStorage.setItem('pac_grant_2222', 'true');
+  }
+
+  let initialUnlocked = ['skin_0'];
+  const savedUnlocked = localStorage.getItem('pac_unlocked_skins');
+  if (savedUnlocked) {
+    try {
+      const parsed = JSON.parse(savedUnlocked);
+      if (Array.isArray(parsed) && parsed.length > 0) initialUnlocked = parsed;
+    } catch (e) {}
+  }
+
+  let initialSelected = 'skin_0';
+  const savedSelected = localStorage.getItem('pac_selected_skin');
+  if (savedSelected) {
+    initialSelected = savedSelected;
+  }
+
+  const defaultPlayer: PlayerProfile = {
+    id: 'player_1',
+    username: 'Player 1',
+    pacCoins: initialCoins,
+    unlockedSkins: initialUnlocked,
+    selectedSkin: initialSelected,
+    highScore: 0,
+    wins: 0,
+  };
+
+  return {
+    players: [defaultPlayer],
+    activePlayerId: defaultPlayer.id,
+  };
 }
 
 const AURA_STYLES = [
@@ -486,7 +585,7 @@ function VirtualJoystick({ label, activeGame, onMove }: VirtualJoystickProps) {
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>('arcade');
-  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop'>('menu');
+  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players'>('menu');
   const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
   const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
   const prevPlayerPosRef = useRef<Position>({ x: 9, y: 13 });
@@ -502,81 +601,173 @@ export default function App() {
   const [keysHeld, setKeysHeld] = useState<number>(0);
   const totalKeysNeeded = 2;
   const [score, setScore] = useState<number>(0);
-  const [pacCoins, setPacCoins] = useState<number>(2222);
+  const scoreRef = useRef<number>(0);
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
   const [coinsEarnedThisRun, setCoinsEarnedThisRun] = useState<number>(0);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [notification, setNotification] = useState<string | null>(null);
+  const notificationTimerRef = useRef<number | null>(null);
+
+  // Player profiles state
+  const [initialPlayerState] = useState(() => loadInitialPlayerState());
+  const [players, setPlayers] = useState<PlayerProfile[]>(initialPlayerState.players);
+  const [activePlayerId, setActivePlayerId] = useState<string>(initialPlayerState.activePlayerId);
+  const activePlayerIdRef = useRef<string>(activePlayerId);
+  useEffect(() => {
+    activePlayerIdRef.current = activePlayerId;
+  }, [activePlayerId]);
+
+  const activePlayer = players.find(p => p.id === activePlayerId) || players[0];
+  const pacCoins = activePlayer.pacCoins;
+  const unlockedSkins = activePlayer.unlockedSkins;
+  const selectedSkin = activePlayer.selectedSkin;
+
+  // Player management UI state
+  const [usernameDraft, setUsernameDraft] = useState<string>(activePlayer.username);
+  const [newPlayerName, setNewPlayerName] = useState<string>('');
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [editingPlayerName, setEditingPlayerName] = useState<string>('');
+  const [lobbyEditingName, setLobbyEditingName] = useState<boolean>(false);
 
   // Shop state
-  const [unlockedSkins, setUnlockedSkins] = useState<string[]>(['skin_0']);
-  const [selectedSkin, setSelectedSkin] = useState<string>('skin_0');
   const [shopSearch, setShopSearch] = useState<string>('');
   const [shopCategory, setShopCategory] = useState<'all' | 'unlocked' | SkinCategory>('all');
   const [shopPage, setShopPage] = useState<number>(1);
 
   useEffect(() => {
-    const savedCoins = localStorage.getItem('pac_coins');
-    let currentCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
-    if (isNaN(currentCoins)) currentCoins = 0;
+    setUsernameDraft(activePlayer.username);
+  }, [activePlayer.id, activePlayer.username]);
 
-    if (!localStorage.getItem('pac_grant_2222')) {
-      currentCoins += 2222;
-      localStorage.setItem('pac_coins', currentCoins.toString());
-      localStorage.setItem('pac_grant_2222', 'true');
-    }
-    setPacCoins(currentCoins);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+    localStorage.setItem(STORAGE_ACTIVE_PLAYER_KEY, activePlayerId);
+  }, [players, activePlayerId]);
 
-    const savedUnlocked = localStorage.getItem('pac_unlocked_skins');
-    if (savedUnlocked) {
-      try { setUnlockedSkins(JSON.parse(savedUnlocked)); } catch (e) {}
+  const showNotification = (msg: string) => {
+    setNotification(msg);
+    if (notificationTimerRef.current !== null) {
+      window.clearTimeout(notificationTimerRef.current);
     }
-    const savedSelected = localStorage.getItem('pac_selected_skin');
-    if (savedSelected) {
-      try { setSelectedSkin(savedSelected); } catch (e) {}
-    }
-  }, []);
+    notificationTimerRef.current = window.setTimeout(() => {
+      setNotification(null);
+      notificationTimerRef.current = null;
+    }, 3000);
+  };
 
   const addCoins = (amount: number) => {
-    setPacCoins(prev => {
-      const next = prev + amount;
-      localStorage.setItem('pac_coins', next.toString());
-      return next;
-    });
+    const targetId = activePlayerIdRef.current;
+    setPlayers(prev =>
+      prev.map(p => (p.id === targetId ? { ...p, pacCoins: p.pacCoins + amount } : p))
+    );
     setCoinsEarnedThisRun(prev => prev + amount);
+  };
+
+  const recordWinStats = (finalScore: number) => {
+    const targetId = activePlayerIdRef.current;
+    setPlayers(prev =>
+      prev.map(p =>
+        p.id === targetId
+          ? {
+              ...p,
+              wins: p.wins + 1,
+              highScore: Math.max(p.highScore, finalScore),
+            }
+          : p
+      )
+    );
+  };
+
+  const switchPlayer = (playerId: string) => {
+    const target = players.find(p => p.id === playerId);
+    if (!target) return;
+    setActivePlayerId(playerId);
+    setShopPage(1);
+    setLobbyEditingName(false);
+    soundManager.playKey();
+    showNotification(`Switched to ${target.username}`);
+  };
+
+  const renamePlayer = (playerId: string, rawName: string) => {
+    const trimmed = rawName.trim().slice(0, 24);
+    if (!trimmed) {
+      showNotification('Please enter a player name.');
+      return false;
+    }
+    setPlayers(prev => prev.map(p => (p.id === playerId ? { ...p, username: trimmed } : p)));
+    soundManager.playKey();
+    showNotification(`Username changed to "${trimmed}"`);
+    return true;
+  };
+
+  const createPlayer = (rawName: string) => {
+    const trimmed = rawName.trim().slice(0, 24);
+    const finalName = trimmed || `Player ${players.length + 1}`;
+    const newId = `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const created: PlayerProfile = {
+      id: newId,
+      username: finalName,
+      pacCoins: 2222,
+      unlockedSkins: ['skin_0'],
+      selectedSkin: 'skin_0',
+      highScore: 0,
+      wins: 0,
+    };
+    setPlayers(prev => [...prev, created]);
+    setActivePlayerId(newId);
+    setNewPlayerName('');
+    setShopPage(1);
+    setLobbyEditingName(false);
+    soundManager.playBuy();
+    showNotification(`Created & switched to ${finalName}!`);
+  };
+
+  const deletePlayer = (playerId: string) => {
+    if (players.length <= 1) {
+      showNotification('At least one player profile is required.');
+      return;
+    }
+    const target = players.find(p => p.id === playerId);
+    const remaining = players.filter(p => p.id !== playerId);
+    setPlayers(remaining);
+    if (activePlayerId === playerId) {
+      setActivePlayerId(remaining[0].id);
+      setShopPage(1);
+    }
+    soundManager.playKey();
+    showNotification(`Removed player "${target?.username || 'Profile'}"`);
   };
 
   const buySkin = (skin: Skin) => {
     if (unlockedSkins.includes(skin.id)) {
-      setSelectedSkin(skin.id);
-      localStorage.setItem('pac_selected_skin', skin.id);
+      setPlayers(prev =>
+        prev.map(p => (p.id === activePlayer.id ? { ...p, selectedSkin: skin.id } : p))
+      );
       soundManager.playKey();
       showNotification(`Equipped skin: ${skin.name}`);
       return;
     }
 
     if (pacCoins >= skin.price) {
-      const newCoins = pacCoins - skin.price;
-      setPacCoins(newCoins);
-      localStorage.setItem('pac_coins', newCoins.toString());
-
-      const newUnlocked = [...unlockedSkins, skin.id];
-      setUnlockedSkins(newUnlocked);
-      localStorage.setItem('pac_unlocked_skins', JSON.stringify(newUnlocked));
-
-      setSelectedSkin(skin.id);
-      localStorage.setItem('pac_selected_skin', skin.id);
-
+      setPlayers(prev =>
+        prev.map(p =>
+          p.id === activePlayer.id
+            ? {
+                ...p,
+                pacCoins: p.pacCoins - skin.price,
+                unlockedSkins: [...p.unlockedSkins, skin.id],
+                selectedSkin: skin.id,
+              }
+            : p
+        )
+      );
       soundManager.playBuy();
       showNotification(`Unlocked & equipped ${skin.name}!`);
     } else {
       soundManager.playKey();
       showNotification(`Not enough PAC coins! Need ${skin.price} PAC.`);
     }
-  };
-
-  const showNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(null), 3000);
   };
 
   const initGame = () => {
@@ -634,6 +825,7 @@ export default function App() {
           if (keysHeld >= totalKeysNeeded) {
             soundManager.playWin();
             addCoins(200);
+            recordWinStats(scoreRef.current);
             setGameState('won');
             showNotification('Victory! Reached exit portal! (+200 PAC)');
           } else {
@@ -695,14 +887,25 @@ export default function App() {
         </div>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-300">
-          <button onClick={() => setGameState('menu')} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Lobby</button>
-          <button onClick={() => setGameState('shop')} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Character Shop ({SKINS.length})</button>
+          <button onClick={() => setGameState('menu')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'menu' ? 'text-yellow-400' : ''}`}>Lobby</button>
+          <button onClick={() => setGameState('players')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'players' ? 'text-yellow-400' : ''}`}>Players ({players.length})</button>
+          <button onClick={() => setGameState('shop')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'shop' ? 'text-yellow-400' : ''}`}>Character Shop ({SKINS.length})</button>
           <button onClick={initGame} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Start Game</button>
         </nav>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums">
-            <Coins className="w-4 h-4" />
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <button
+            onClick={() => setGameState('players')}
+            className="flex items-center gap-2 px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[150px] sm:max-w-[180px]"
+            title="Change player or username"
+          >
+            <span className="text-sm leading-none shrink-0">{activeSkinObj.emoji}</span>
+            <span className="truncate">{activePlayer.username}</span>
+            <Pencil className="w-3 h-3 text-stone-400 shrink-0" />
+          </button>
+
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums whitespace-nowrap">
+            <Coins className="w-4 h-4 shrink-0" />
             <span>{pacCoins.toLocaleString()} PAC</span>
           </div>
 
@@ -740,6 +943,74 @@ export default function App() {
               </p>
             </div>
 
+            {/* Active Player & Quick Username / Switcher Bar */}
+            <div className="bg-stone-950/80 border border-stone-800 rounded-2xl p-4 text-left space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Active Player</div>
+                  {!lobbyEditingName ? (
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-bold text-base text-stone-100 truncate">{activePlayer.username}</span>
+                      <button
+                        onClick={() => {
+                          setUsernameDraft(activePlayer.username);
+                          setLobbyEditingName(true);
+                        }}
+                        className="p-1 rounded-lg text-stone-400 hover:text-yellow-400 hover:bg-stone-800 transition-colors"
+                        title="Rename player"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        if (renamePlayer(activePlayer.id, usernameDraft)) {
+                          setLobbyEditingName(false);
+                        }
+                      }}
+                      className="flex items-center gap-2 mt-1.5"
+                    >
+                      <input
+                        type="text"
+                        value={usernameDraft}
+                        maxLength={24}
+                        autoFocus
+                        onChange={e => setUsernameDraft(e.target.value)}
+                        placeholder="Enter username"
+                        className="w-full max-w-[200px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-sm text-stone-100 focus:outline-none focus:border-yellow-400"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-stone-950 text-xs font-bold shrink-0"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUsernameDraft(activePlayer.username);
+                          setLobbyEditingName(false);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold shrink-0"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => setGameState('players')}
+                  className="px-3.5 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                >
+                  <Users className="w-4 h-4 text-yellow-400" />
+                  <span>Change Player</span>
+                </button>
+              </div>
+            </div>
+
             <div className="space-y-3 text-left">
               <label className="text-xs font-semibold uppercase tracking-wider text-stone-400">Select Arcade Theme</label>
               <div className="grid grid-cols-3 gap-2">
@@ -755,22 +1026,235 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-wrap sm:flex-nowrap gap-3">
               <button 
                 onClick={initGame}
-                className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2"
+                className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2 min-w-[180px]"
               >
                 <Play className="w-5 h-5 fill-stone-950" />
                 <span>Start PACMAZZE</span>
               </button>
               <button 
                 onClick={() => setGameState('shop')}
-                className="px-6 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="px-5 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
               >
                 <ShoppingBag className="w-5 h-5 text-yellow-400" />
                 <span>Shop ({SKINS.length})</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {gameState === 'players' && (
+          <div className="w-full max-w-3xl bg-stone-900 border border-stone-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-yellow-500/20 flex items-center justify-center">
+                  <Users className="w-6 h-6 text-yellow-400" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black">Players & Username</h2>
+                  <p className="text-xs text-stone-400">
+                    Switch between player profiles, rename your username, or add a new player.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setGameState('menu')}
+                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                Back to Lobby
+              </button>
+            </div>
+
+            {/* Active Player Username Editor */}
+            <div className="bg-stone-950/80 border border-yellow-400/30 rounded-2xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className={`w-14 h-14 rounded-2xl bg-stone-900 border border-stone-800 flex items-center justify-center text-3xl ${activeSkinObj.style}`}>
+                    {activeSkinObj.emoji}
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-yellow-400">Current Player</div>
+                    <div className="text-lg font-extrabold text-stone-100">{activePlayer.username}</div>
+                    <div className="text-xs text-stone-400 flex items-center gap-3 mt-0.5 tabular-nums">
+                      <span>{activePlayer.pacCoins.toLocaleString()} PAC</span>
+                      <span>&middot;</span>
+                      <span>{activePlayer.unlockedSkins.length}/{SKINS.length} Skins</span>
+                      <span>&middot;</span>
+                      <span>{activePlayer.wins} Wins</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  renamePlayer(activePlayer.id, usernameDraft);
+                }}
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <div className="relative flex-1">
+                  <Pencil className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={usernameDraft}
+                    maxLength={24}
+                    onChange={e => setUsernameDraft(e.target.value)}
+                    placeholder="Enter your username..."
+                    className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm whitespace-nowrap shrink-0"
+                >
+                  Save Username
+                </button>
+              </form>
+            </div>
+
+            {/* Switch Player List */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                  Saved Players ({players.length})
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {players.map(player => {
+                  const isCurrent = player.id === activePlayer.id;
+                  const playerSkin = SKINS.find(s => s.id === player.selectedSkin) || SKINS[0];
+                  const isEditingThis = editingPlayerId === player.id;
+
+                  return (
+                    <div
+                      key={player.id}
+                      className={`p-4 rounded-2xl border flex flex-col gap-3 transition-all ${
+                        isCurrent
+                          ? 'border-yellow-400 bg-yellow-400/10'
+                          : 'border-stone-800 bg-stone-950/60 hover:border-stone-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-11 h-11 rounded-xl bg-stone-900 flex items-center justify-center text-xl shrink-0 ${playerSkin.style}`}>
+                            {playerSkin.emoji}
+                          </div>
+                          <div className="min-w-0">
+                            {isEditingThis ? (
+                              <form
+                                onSubmit={e => {
+                                  e.preventDefault();
+                                  if (renamePlayer(player.id, editingPlayerName)) {
+                                    setEditingPlayerId(null);
+                                  }
+                                }}
+                                className="flex items-center gap-1.5"
+                              >
+                                <input
+                                  type="text"
+                                  value={editingPlayerName}
+                                  maxLength={24}
+                                  autoFocus
+                                  onChange={e => setEditingPlayerName(e.target.value)}
+                                  className="w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                                />
+                                <button
+                                  type="submit"
+                                  className="px-2 py-1 bg-yellow-400 text-stone-950 rounded-lg text-[11px] font-bold"
+                                >
+                                  Save
+                                </button>
+                              </form>
+                            ) : (
+                              <div className="font-bold text-sm text-stone-100 truncate">{player.username}</div>
+                            )}
+                            <div className="text-[11px] text-stone-400 mt-0.5 tabular-nums truncate">
+                              {player.pacCoins.toLocaleString()} PAC &middot; Best: {player.highScore}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => {
+                              setEditingPlayerId(player.id);
+                              setEditingPlayerName(player.username);
+                            }}
+                            className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 transition-colors"
+                            title="Rename player"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+
+                          {players.length > 1 && (
+                            <button
+                              onClick={() => deletePlayer(player.id)}
+                              className="p-2 rounded-xl bg-stone-800 hover:bg-red-500/20 hover:text-red-400 text-stone-400 transition-colors"
+                              title="Remove player"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => switchPlayer(player.id)}
+                        disabled={isCurrent}
+                        className={`w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          isCurrent
+                            ? 'bg-yellow-400 text-stone-950 cursor-default'
+                            : 'bg-stone-800 hover:bg-stone-700 text-stone-200'
+                        }`}
+                      >
+                        {isCurrent ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Active Player</span>
+                          </>
+                        ) : (
+                          <span>Switch to {player.username}</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Create New Player */}
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                createPlayer(newPlayerName);
+              }}
+              className="pt-4 border-t border-stone-800 space-y-2.5"
+            >
+              <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block">
+                Add New Player
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  value={newPlayerName}
+                  maxLength={24}
+                  onChange={e => setNewPlayerName(e.target.value)}
+                  placeholder={`New player name (e.g. Player ${players.length + 1})`}
+                  className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-100 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                >
+                  <UserPlus className="w-4 h-4 text-yellow-400" />
+                  <span>Create Player</span>
+                </button>
+              </div>
+            </form>
           </div>
         )}
 
@@ -949,7 +1433,11 @@ export default function App() {
 
         {gameState === 'playing' && (
           <div className="flex flex-col items-center space-y-4">
-            <div className="flex items-center gap-8 bg-stone-900/90 border border-stone-800 rounded-2xl px-6 py-3 shadow-lg text-sm font-bold">
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 bg-stone-900/90 border border-stone-800 rounded-2xl px-6 py-3 shadow-lg text-sm font-bold">
+              <div className="flex items-center gap-2">
+                <span className="text-stone-400">PLAYER:</span>
+                <span className="text-stone-100">{activePlayer.username}</span>
+              </div>
               <div className="flex items-center gap-2">
                 <span className="text-yellow-400">SCORE:</span>
                 <span className="tabular-nums">{score}</span>
@@ -1036,7 +1524,7 @@ export default function App() {
             </div>
             <div>
               <h2 className="text-3xl font-black text-emerald-400">Victory!</h2>
-              <p className="text-stone-400 text-sm mt-1">You collected the keys and reached the exit portal.</p>
+              <p className="text-stone-400 text-sm mt-1">Great run, <span className="text-stone-200 font-semibold">{activePlayer.username}</span>! You collected the keys and reached the exit portal.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 py-4 border-y border-stone-800">
