@@ -10,6 +10,7 @@ import {
   Search, ChevronLeft, ChevronRight, RotateCcw,
   Users, UserPlus, Pencil, Trash2
 } from 'lucide-react';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 
 // --- SOUND UTILITY (Web Audio API) ---
 class SoundManager {
@@ -813,6 +814,9 @@ export default function App() {
 
         if (cell === 4) {
           soundManager.playKey();
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate(20);
+          }
           setMap(prev => prev.map((r, rIdx) => r.map((c, cIdx) => (rIdx === ny && cIdx === nx ? 2 : c))));
           const nextKeys = keysHeld + 1;
           setKeysHeld(nextKeys);
@@ -824,6 +828,9 @@ export default function App() {
         if (cell === 3) {
           if (keysHeld >= totalKeysNeeded) {
             soundManager.playWin();
+            if (typeof navigator !== 'undefined' && navigator.vibrate) {
+              navigator.vibrate([30, 40, 60]);
+            }
             addCoins(200);
             recordWinStats(scoreRef.current);
             setGameState('won');
@@ -864,11 +871,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [gameState, movePlayer]);
 
+  const swipeStartRef = useRef<Position | null>(null);
   const style = THEME_STYLES[theme];
   const activeSkinObj = SKINS.find(s => s.id === selectedSkin) || SKINS[0];
 
   return (
-    <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500`}>
+    <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}>
+      <OfflineIndicator />
       {notification && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-amber-400 text-stone-950 px-5 py-2.5 rounded-xl shadow-2xl font-bold flex items-center gap-2 animate-bounce">
           <Sparkles className="w-5 h-5" />
@@ -893,10 +902,12 @@ export default function App() {
           <button onClick={initGame} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Start Game</button>
         </nav>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <PWAInstallButton variant="compact" />
+
           <button
             onClick={() => setGameState('players')}
-            className="flex items-center gap-2 px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[150px] sm:max-w-[180px]"
+            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[130px] sm:max-w-[180px]"
             title="Change player or username"
           >
             <span className="text-sm leading-none shrink-0">{activeSkinObj.emoji}</span>
@@ -904,7 +915,7 @@ export default function App() {
             <Pencil className="w-3 h-3 text-stone-400 shrink-0" />
           </button>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums whitespace-nowrap">
+          <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums whitespace-nowrap">
             <Coins className="w-4 h-4 shrink-0" />
             <span>{pacCoins.toLocaleString()} PAC</span>
           </div>
@@ -922,7 +933,7 @@ export default function App() {
           {gameState === 'playing' && (
             <button 
               onClick={() => setGameState('menu')}
-              className="px-4 py-2 text-xs font-semibold text-stone-950 bg-yellow-400 rounded-xl hover:bg-yellow-300"
+              className="px-3 sm:px-4 py-2 text-xs font-semibold text-stone-950 bg-yellow-400 rounded-xl hover:bg-yellow-300"
             >
               Quit
             </button>
@@ -930,7 +941,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full">
+      <main className={`flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== 'playing' ? 'pb-20 md:pb-4' : ''}`}>
         {gameState === 'menu' && (
           <div className="w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
             <div className="w-20 h-20 rounded-full bg-yellow-400/20 border border-yellow-400/40 flex items-center justify-center mx-auto shadow-lg text-4xl">
@@ -1026,21 +1037,24 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap gap-3">
-              <button 
-                onClick={initGame}
-                className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2 min-w-[180px]"
-              >
-                <Play className="w-5 h-5 fill-stone-950" />
-                <span>Start PACMAZZE</span>
-              </button>
-              <button 
-                onClick={() => setGameState('shop')}
-                className="px-5 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <ShoppingBag className="w-5 h-5 text-yellow-400" />
-                <span>Shop ({SKINS.length})</span>
-              </button>
+            <div className="space-y-3">
+              <div className="flex flex-wrap sm:flex-nowrap gap-3">
+                <button 
+                  onClick={initGame}
+                  className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2 min-w-[180px]"
+                >
+                  <Play className="w-5 h-5 fill-stone-950" />
+                  <span>Start PACMAZZE</span>
+                </button>
+                <button 
+                  onClick={() => setGameState('shop')}
+                  className="px-5 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                >
+                  <ShoppingBag className="w-5 h-5 text-yellow-400" />
+                  <span>Shop ({SKINS.length})</span>
+                </button>
+              </div>
+              <PWAInstallButton variant="lobby" />
             </div>
           </div>
         )}
@@ -1453,7 +1467,27 @@ export default function App() {
             </div>
 
             <div className="flex items-center justify-center">
-              <div className="p-3 bg-stone-900 border border-stone-800 rounded-3xl shadow-2xl">
+              <div
+                className="p-2.5 sm:p-3 bg-stone-900 border border-stone-800 rounded-3xl shadow-2xl touch-none"
+                onTouchStart={e => {
+                  const t = e.touches[0];
+                  if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
+                }}
+                onTouchEnd={e => {
+                  const start = swipeStartRef.current;
+                  const t = e.changedTouches[0];
+                  swipeStartRef.current = null;
+                  if (!start || !t) return;
+                  const dx = t.clientX - start.x;
+                  const dy = t.clientY - start.y;
+                  if (Math.hypot(dx, dy) < 24) return;
+                  if (Math.abs(dx) > Math.abs(dy)) {
+                    movePlayerRef.current(dx > 0 ? 1 : -1, 0);
+                  } else {
+                    movePlayerRef.current(0, dy > 0 ? 1 : -1);
+                  }
+                }}
+              >
                 <div className="bg-black p-2 rounded-2xl relative">
                   <div className="relative">
                     <div 
@@ -1556,9 +1590,44 @@ export default function App() {
         )}
       </main>
 
-      <footer className="py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
-        PACMAZZE &middot; Built with React & Tailwind CSS
+      <footer className="hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
+        PACMAZZE &middot; Android &amp; Web Arcade
       </footer>
+
+      {gameState !== 'playing' && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-950/95 backdrop-blur-md border-t border-stone-800 px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around"
+        >
+          <button
+            onClick={() => setGameState('menu')}
+            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+              gameState === 'menu' ? 'text-yellow-400' : 'text-stone-400'
+            }`}
+          >
+            <Compass className="w-5 h-5" />
+            <span>Lobby</span>
+          </button>
+          <button
+            onClick={() => setGameState('players')}
+            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+              gameState === 'players' ? 'text-yellow-400' : 'text-stone-400'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+            <span>Players</span>
+          </button>
+          <button
+            onClick={() => setGameState('shop')}
+            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+              gameState === 'shop' ? 'text-yellow-400' : 'text-stone-400'
+            }`}
+          >
+            <ShoppingBag className="w-5 h-5" />
+            <span>Shop</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

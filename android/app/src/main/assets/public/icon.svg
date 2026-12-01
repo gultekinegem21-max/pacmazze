@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#1c1917" />
+      <stop offset="100%" stop-color="#09090b" />
+    </radialGradient>
+    <linearGradient id="pacGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#1d4ed8" stroke-width="14" opacity="0.7" />
+  <!-- Pac character -->
+  <path d="M 244 256 L 372 178 A 146 146 0 1 0 372 334 Z" fill="url(#pacGrad)" />
+  <circle cx="246" cy="176" r="18" fill="#09090b" />
+  <!-- Arcade Dots -->
+  <circle cx="386" cy="256" r="18" fill="#fde68a" />
+  <circle cx="438" cy="256" r="14" fill="#34d399" />
+</svg>
