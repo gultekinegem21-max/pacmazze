@@ -79,6 +79,70 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'generate-standalone-game-html',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const indexPath = path.join(distDir, 'index.html');
+          if (!fs.existsSync(indexPath)) {
+            return;
+          }
+          let html = fs.readFileSync(indexPath, 'utf-8');
+
+          // Remove manifest, apple-touch-icon, & PWA service worker registration in standalone file
+          html = html.replace(/<link[^>]*rel=["']manifest["'][^>]*>/gi, '');
+          html = html.replace(/<link[^>]*rel=["']apple-touch-icon["'][^>]*>/gi, '');
+          html = html.replace(/<script[^>]*id=["']vite-plugin-pwa:register-sw["'][^>]*><\/script>/gi, '');
+
+          // Inline SVG favicon if present
+          const svgIconPath = path.join(distDir, 'icon.svg');
+          if (fs.existsSync(svgIconPath)) {
+            const svgB64 = fs.readFileSync(svgIconPath).toString('base64');
+            html = html.replace(
+              /<link[^>]*href=["']\/icon\.svg["'][^>]*>/gi,
+              `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${svgB64}" />`
+            );
+          }
+
+          // Inline stylesheets
+          html = html.replace(
+            /<link\s+[^>]*rel=["']stylesheet["'][^>]*href=["'](\/[^"']+)["'][^>]*>/gi,
+            (match, href: string) => {
+              const assetPath = path.join(distDir, href.replace(/^\//, ''));
+              if (fs.existsSync(assetPath)) {
+                const css = fs.readFileSync(assetPath, 'utf-8');
+                return `<style>${css}</style>`;
+              }
+              return match;
+            }
+          );
+
+          // Extract bundled module scripts and place inline before </body>
+          const inlinedScripts: string[] = [];
+          html = html.replace(
+            /<script\s+[^>]*type=["']module["'][^>]*src=["'](\/[^"']+)["'][^>]*><\/script>/gi,
+            (match, src: string) => {
+              const assetPath = path.join(distDir, src.replace(/^\//, ''));
+              if (fs.existsSync(assetPath)) {
+                const js = fs.readFileSync(assetPath, 'utf-8').replace(/<\/script/gi, '<\\/script');
+                inlinedScripts.push(`<script type="module">${js}</script>`);
+                return '';
+              }
+              return match;
+            }
+          );
+
+          if (inlinedScripts.length > 0) {
+            html = html.replace('</body>', () => `${inlinedScripts.join('\n')}\n  </body>`);
+          }
+
+          fs.writeFileSync(path.join(distDir, 'PACMAZZE.html'), html, 'utf-8');
+        },
+      },
     ],
     resolve: {
       alias: {

@@ -69,6 +69,36 @@ async function startServer() {
     }
   });
 
+  let pendingStandaloneBuild: Promise<void> | null = null;
+
+  app.get('/api/download-game', async (_req, res) => {
+    try {
+      const distDir = path.resolve(__dirname, 'dist');
+      const standalonePath = path.join(distDir, 'PACMAZZE.html');
+
+      if (!fs.existsSync(standalonePath)) {
+        if (!pendingStandaloneBuild) {
+          const { build } = await import('vite');
+          pendingStandaloneBuild = build().then(() => undefined).finally(() => {
+            pendingStandaloneBuild = null;
+          });
+        }
+        await pendingStandaloneBuild;
+      }
+
+      if (!fs.existsSync(standalonePath)) {
+        return res.status(500).json({ error: 'Standalone game package not available' });
+      }
+
+      res.setHeader('Content-Disposition', 'attachment; filename="PACMAZZE.html"');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.sendFile(standalonePath);
+    } catch (error: any) {
+      console.error('Download game error:', error);
+      res.status(500).json({ error: error.message || 'Failed to prepare game download' });
+    }
+  });
+
   if (!isProduction) {
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: process.env.DISABLE_HMR !== 'true' },

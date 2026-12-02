@@ -11,6 +11,8 @@ import {
   Users, UserPlus, Pencil, Trash2
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
+import { useKeyboardRemote } from './hooks/useKeyboardRemote';
 
 // --- SOUND UTILITY (Web Audio API) ---
 class SoundManager {
@@ -149,11 +151,11 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
     };
   }
 
-  const savedPlayersRaw = localStorage.getItem(STORAGE_PLAYERS_KEY);
-  const savedActiveId = localStorage.getItem(STORAGE_ACTIVE_PLAYER_KEY);
+  try {
+    const savedPlayersRaw = localStorage.getItem(STORAGE_PLAYERS_KEY);
+    const savedActiveId = localStorage.getItem(STORAGE_ACTIVE_PLAYER_KEY);
 
-  if (savedPlayersRaw) {
-    try {
+    if (savedPlayersRaw) {
       const parsed = JSON.parse(savedPlayersRaw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const sanitized: PlayerProfile[] = parsed.map((p: Partial<PlayerProfile>, idx: number) => ({
@@ -171,49 +173,64 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
           activePlayerId: activeExists && savedActiveId ? savedActiveId : sanitized[0].id,
         };
       }
-    } catch (e) {}
+    }
+
+    // Migrate legacy single-player localStorage keys into Player 1
+    const savedCoins = localStorage.getItem('pac_coins');
+    let initialCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
+    if (isNaN(initialCoins)) initialCoins = 0;
+
+    if (!localStorage.getItem('pac_grant_2222')) {
+      initialCoins += 2222;
+      localStorage.setItem('pac_coins', initialCoins.toString());
+      localStorage.setItem('pac_grant_2222', 'true');
+    }
+
+    let initialUnlocked = ['skin_0'];
+    const savedUnlocked = localStorage.getItem('pac_unlocked_skins');
+    if (savedUnlocked) {
+      try {
+        const parsed = JSON.parse(savedUnlocked);
+        if (Array.isArray(parsed) && parsed.length > 0) initialUnlocked = parsed;
+      } catch (e) {}
+    }
+
+    let initialSelected = 'skin_0';
+    const savedSelected = localStorage.getItem('pac_selected_skin');
+    if (savedSelected) {
+      initialSelected = savedSelected;
+    }
+
+    const defaultPlayer: PlayerProfile = {
+      id: 'player_1',
+      username: 'Player 1',
+      pacCoins: initialCoins,
+      unlockedSkins: initialUnlocked,
+      selectedSkin: initialSelected,
+      highScore: 0,
+      wins: 0,
+    };
+
+    return {
+      players: [defaultPlayer],
+      activePlayerId: defaultPlayer.id,
+    };
+  } catch (e) {
+    return {
+      players: [
+        {
+          id: 'player_1',
+          username: 'Player 1',
+          pacCoins: 2222,
+          unlockedSkins: ['skin_0'],
+          selectedSkin: 'skin_0',
+          highScore: 0,
+          wins: 0,
+        },
+      ],
+      activePlayerId: 'player_1',
+    };
   }
-
-  // Migrate legacy single-player localStorage keys into Player 1
-  const savedCoins = localStorage.getItem('pac_coins');
-  let initialCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
-  if (isNaN(initialCoins)) initialCoins = 0;
-
-  if (!localStorage.getItem('pac_grant_2222')) {
-    initialCoins += 2222;
-    localStorage.setItem('pac_coins', initialCoins.toString());
-    localStorage.setItem('pac_grant_2222', 'true');
-  }
-
-  let initialUnlocked = ['skin_0'];
-  const savedUnlocked = localStorage.getItem('pac_unlocked_skins');
-  if (savedUnlocked) {
-    try {
-      const parsed = JSON.parse(savedUnlocked);
-      if (Array.isArray(parsed) && parsed.length > 0) initialUnlocked = parsed;
-    } catch (e) {}
-  }
-
-  let initialSelected = 'skin_0';
-  const savedSelected = localStorage.getItem('pac_selected_skin');
-  if (savedSelected) {
-    initialSelected = savedSelected;
-  }
-
-  const defaultPlayer: PlayerProfile = {
-    id: 'player_1',
-    username: 'Player 1',
-    pacCoins: initialCoins,
-    unlockedSkins: initialUnlocked,
-    selectedSkin: initialSelected,
-    highScore: 0,
-    wins: 0,
-  };
-
-  return {
-    players: [defaultPlayer],
-    activePlayerId: defaultPlayer.id,
-  };
 }
 
 const AURA_STYLES = [
@@ -642,8 +659,10 @@ export default function App() {
   }, [activePlayer.id, activePlayer.username]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
-    localStorage.setItem(STORAGE_ACTIVE_PLAYER_KEY, activePlayerId);
+    try {
+      localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+      localStorage.setItem(STORAGE_ACTIVE_PLAYER_KEY, activePlayerId);
+    } catch (e) {}
   }, [players, activePlayerId]);
 
   const showNotification = (msg: string) => {
@@ -817,6 +836,7 @@ export default function App() {
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
             navigator.vibrate(20);
           }
+          triggerGamepadRumble(110, 0.35, 0.5);
           setMap(prev => prev.map((r, rIdx) => r.map((c, cIdx) => (rIdx === ny && cIdx === nx ? 2 : c))));
           const nextKeys = keysHeld + 1;
           setKeysHeld(nextKeys);
@@ -831,11 +851,13 @@ export default function App() {
             if (typeof navigator !== 'undefined' && navigator.vibrate) {
               navigator.vibrate([30, 40, 60]);
             }
+            triggerGamepadRumble(220, 0.5, 0.8);
             addCoins(200);
             recordWinStats(scoreRef.current);
             setGameState('won');
             showNotification('Victory! Reached exit portal! (+200 PAC)');
           } else {
+            triggerGamepadRumble(60, 0.15, 0.2);
             showNotification(`Exit portal is locked! Collect ${totalKeysNeeded - keysHeld} more key(s).`);
           }
         }
@@ -850,26 +872,76 @@ export default function App() {
     movePlayerRef.current = movePlayer;
   }, [movePlayer]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameState !== 'playing') return;
-      if (['ArrowUp', 'KeyW'].includes(e.code)) {
-        e.preventDefault();
-        movePlayer(0, -1);
-      } else if (['ArrowDown', 'KeyS'].includes(e.code)) {
-        e.preventDefault();
-        movePlayer(0, 1);
-      } else if (['ArrowLeft', 'KeyA'].includes(e.code)) {
-        e.preventDefault();
-        movePlayer(-1, 0);
-      } else if (['ArrowRight', 'KeyD'].includes(e.code)) {
-        e.preventDefault();
-        movePlayer(1, 0);
+  useKeyboardRemote({
+    isPlaying: gameState === 'playing',
+    canGoBack: gameState !== 'menu',
+    onMove: (dx, dy) => movePlayerRef.current(dx, dy),
+    onBack: () => setGameState('menu'),
+    onToggleSound: () => {
+      setSoundEnabled(prev => {
+        const next = !prev;
+        soundManager.enabled = next;
+        return next;
+      });
+    },
+  });
+
+  useGamepad({
+    isPlaying: gameState === 'playing',
+    onMove: (dx, dy) => movePlayerRef.current(dx, dy),
+    onConfirm: () => {
+      if (gameState === 'menu' || gameState === 'won') {
+        initGame();
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [gameState, movePlayer]);
+    },
+    onBack: () => {
+      if (gameState !== 'menu') {
+        setGameState('menu');
+      }
+    },
+    onActionX: () => {
+      if (gameState === 'menu') {
+        setGameState('players');
+      }
+    },
+    onActionY: () => {
+      if (gameState === 'menu') {
+        setGameState('shop');
+      }
+    },
+    onShoulderLeft: () => {
+      if (gameState === 'menu') {
+        const themes: Theme[] = ['arcade', 'neon', 'retro'];
+        setTheme(prev => themes[(themes.indexOf(prev) - 1 + themes.length) % themes.length]);
+      } else if (gameState === 'shop') {
+        setShopPage(p => Math.max(1, p - 1));
+      }
+    },
+    onShoulderRight: () => {
+      if (gameState === 'menu') {
+        const themes: Theme[] = ['arcade', 'neon', 'retro'];
+        setTheme(prev => themes[(themes.indexOf(prev) + 1) % themes.length]);
+      } else if (gameState === 'shop') {
+        const query = shopSearch.trim().toLowerCase();
+        const filteredCount = SKINS.filter(skin => {
+          if (shopCategory === 'unlocked' && !unlockedSkins.includes(skin.id)) return false;
+          if (shopCategory !== 'all' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
+          if (query && !skin.name.toLowerCase().includes(query) && !skin.rarity.toLowerCase().includes(query)) return false;
+          return true;
+        }).length;
+        const maxPages = Math.max(1, Math.ceil(filteredCount / ITEMS_PER_PAGE));
+        setShopPage(p => Math.min(maxPages, p + 1));
+      }
+    },
+    onConnectionChange: (connected, id) => {
+      if (connected) {
+        const shortName = id ? id.split('(')[0].trim() : 'Gamepad';
+        showNotification(`Controller connected: ${shortName}`);
+      } else {
+        showNotification('Controller disconnected');
+      }
+    },
+  });
 
   const swipeStartRef = useRef<Position | null>(null);
   const style = THEME_STYLES[theme];
