@@ -11705,6 +11705,19 @@ var createLucideIcon = (iconName, iconNode) => {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var BadgeCheck = createLucideIcon("badge-check", [["path", {
+	d: "M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z",
+	key: "3c2336"
+}], ["path", {
+	d: "m9 12 2 2 4-4",
+	key: "dzmm74"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Check = createLucideIcon("check", [["path", {
 	d: "M20 6 9 17l-5-5",
 	key: "1gmf2c"
@@ -13099,18 +13112,45 @@ var SoundManager = class {
 	}
 };
 var soundManager = new SoundManager();
+function formatUsername(rawName, fallback = "Player 1") {
+	const withoutLeadingAt = rawName.trim().replace(/^@+/, "").trim();
+	const cleanFallback = fallback.trim().replace(/^@+/, "").trim() || "Player 1";
+	return `@${(withoutLeadingAt || cleanFallback).slice(0, 24)}`;
+}
+function PlayerNameWithBadges({ player, compact = false }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: "inline-flex items-center gap-1.5 min-w-0",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "truncate",
+				children: formatUsername(player.username)
+			}),
+			player.hasCheckmark && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BadgeCheck, {
+				className: `${compact ? "w-3.5 h-3.5" : "w-4 h-4"} text-sky-400 shrink-0`,
+				"aria-label": "Verified"
+			}),
+			player.hasAdminSign && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				className: `inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400 to-red-500 text-stone-950 font-black uppercase tracking-wider shrink-0 ${compact ? "px-1 py-0.5 text-[9px] leading-none" : "px-1.5 py-0.5 text-[10px] leading-none"}`,
+				"aria-label": "Admin",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: compact ? "w-2.5 h-2.5" : "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ADMIN" })]
+			})
+		]
+	});
+}
 var STORAGE_PLAYERS_KEY = "pac_players";
 var STORAGE_ACTIVE_PLAYER_KEY = "pac_active_player_id";
 function loadInitialPlayerState() {
 	if (typeof window === "undefined") return {
 		players: [{
 			id: "player_1",
-			username: "Player 1",
+			username: "@Player 1",
 			pacCoins: 2222,
 			unlockedSkins: ["skin_0"],
 			selectedSkin: "skin_0",
 			highScore: 0,
-			wins: 0
+			wins: 0,
+			hasCheckmark: false,
+			hasAdminSign: false
 		}],
 		activePlayerId: "player_1"
 	};
@@ -13122,12 +13162,14 @@ function loadInitialPlayerState() {
 			if (Array.isArray(parsed) && parsed.length > 0) {
 				const sanitized = parsed.map((p, idx) => ({
 					id: typeof p.id === "string" && p.id ? p.id : `player_${idx + 1}`,
-					username: typeof p.username === "string" && p.username.trim() ? p.username.trim() : `Player ${idx + 1}`,
+					username: typeof p.username === "string" && p.username.trim() ? formatUsername(p.username, `Player ${idx + 1}`) : `@Player ${idx + 1}`,
 					pacCoins: typeof p.pacCoins === "number" && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
 					unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ["skin_0"],
 					selectedSkin: typeof p.selectedSkin === "string" && p.selectedSkin ? p.selectedSkin : "skin_0",
 					highScore: typeof p.highScore === "number" && !isNaN(p.highScore) ? p.highScore : 0,
-					wins: typeof p.wins === "number" && !isNaN(p.wins) ? p.wins : 0
+					wins: typeof p.wins === "number" && !isNaN(p.wins) ? p.wins : 0,
+					hasCheckmark: Boolean(p.hasCheckmark),
+					hasAdminSign: Boolean(p.hasAdminSign)
 				}));
 				return {
 					players: sanitized,
@@ -13154,7 +13196,7 @@ function loadInitialPlayerState() {
 		if (savedSelected) initialSelected = savedSelected;
 		const defaultPlayer = {
 			id: "player_1",
-			username: "Player 1",
+			username: "@Player 1",
 			pacCoins: initialCoins,
 			unlockedSkins: initialUnlocked,
 			selectedSkin: initialSelected,
@@ -13169,7 +13211,7 @@ function loadInitialPlayerState() {
 		return {
 			players: [{
 				id: "player_1",
-				username: "Player 1",
+				username: "@Player 1",
 				pacCoins: 2222,
 				unlockedSkins: ["skin_0"],
 				selectedSkin: "skin_0",
@@ -14645,9 +14687,9 @@ function App() {
 	const unlockedSkins = activePlayer.unlockedSkins;
 	const selectedSkin = activePlayer.selectedSkin;
 	const [usernameDraft, setUsernameDraft] = (0, import_react.useState)(activePlayer.username);
-	const [newPlayerName, setNewPlayerName] = (0, import_react.useState)("");
+	const [newPlayerName, setNewPlayerName] = (0, import_react.useState)("@");
 	const [editingPlayerId, setEditingPlayerId] = (0, import_react.useState)(null);
-	const [editingPlayerName, setEditingPlayerName] = (0, import_react.useState)("");
+	const [editingPlayerName, setEditingPlayerName] = (0, import_react.useState)("@");
 	const [lobbyEditingName, setLobbyEditingName] = (0, import_react.useState)(false);
 	const [shopSearch, setShopSearch] = (0, import_react.useState)("");
 	const [shopCategory, setShopCategory] = (0, import_react.useState)("all");
@@ -14718,6 +14760,16 @@ function App() {
 		soundManager.playBuy();
 		showNotification(`Gave +${cleanAmount.toLocaleString()} PAC to ${target.username}!`);
 	};
+	const updateAdminBadges = (targetId, updates) => {
+		if (!adminUnlocked) return;
+		const target = players.find((p) => p.id === targetId) || activePlayer;
+		setPlayers((prev) => prev.map((p) => p.id === target.id ? {
+			...p,
+			...updates
+		} : p));
+		soundManager.playKey();
+		showNotification(`Updated username badges for ${target.username}!`);
+	};
 	const recordWinStats = (finalScore) => {
 		const targetId = activePlayerIdRef.current;
 		setPlayers((prev) => prev.map((p) => p.id === targetId ? {
@@ -14735,22 +14787,58 @@ function App() {
 		soundManager.playKey();
 		showNotification(`Switched to ${target.username}`);
 	};
+	const handleUsernameInputKeyDown = (e, setter) => {
+		const input = e.currentTarget;
+		const start = input.selectionStart ?? 0;
+		const end = input.selectionEnd ?? 0;
+		const isDelete = e.key === "Delete";
+		const isBackspace = e.key === "Backspace";
+		if (isBackspace && start <= 1 && end <= 1 || (isBackspace || isDelete) && start === 0) {
+			e.preventDefault();
+			if (end > 1) setter(`@${input.value.slice(end).replace(/^@+/, "")}`);
+			requestAnimationFrame(() => {
+				input.setSelectionRange(1, 1);
+			});
+			soundManager.playKey();
+			showNotification("You can't delete @");
+		}
+	};
+	const handleUsernameInputChange = (e, setter) => {
+		const raw = e.target.value;
+		const input = e.currentTarget;
+		if (!raw.startsWith("@")) {
+			const atIdx = raw.indexOf("@");
+			if (atIdx > 0) {
+				setter(`@${raw.slice(0, atIdx)}${raw.slice(atIdx + 1)}`.replace(/^@+/, "@"));
+				return;
+			}
+			soundManager.playKey();
+			showNotification("You can't delete @");
+			setter(`@${raw.replace(/^@+/, "")}`);
+			requestAnimationFrame(() => {
+				input.setSelectionRange(1, 1);
+			});
+			return;
+		}
+		setter(`@${raw.slice(1).replace(/^@+/, "")}`);
+	};
 	const renamePlayer = (playerId, rawName) => {
-		const trimmed = rawName.trim().slice(0, 24);
-		if (!trimmed) {
+		const cleanBody = rawName.trim().replace(/^@+/, "").trim();
+		if (!cleanBody) {
 			showNotification("Please enter a player name.");
 			return false;
 		}
+		const formatted = formatUsername(cleanBody);
 		setPlayers((prev) => prev.map((p) => p.id === playerId ? {
 			...p,
-			username: trimmed
+			username: formatted
 		} : p));
 		soundManager.playKey();
-		showNotification(`Username changed to "${trimmed}"`);
+		showNotification(`Username changed to "${formatted}"`);
 		return true;
 	};
 	const createPlayer = (rawName) => {
-		const finalName = rawName.trim().slice(0, 24) || `Player ${players.length + 1}`;
+		const finalName = formatUsername(rawName.trim().replace(/^@+/, "").trim() || `Player ${players.length + 1}`);
 		const newId = `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 		const created = {
 			id: newId,
@@ -14763,7 +14851,7 @@ function App() {
 		};
 		setPlayers((prev) => [...prev, created]);
 		setActivePlayerId(newId);
-		setNewPlayerName("");
+		setNewPlayerName("@");
 		setShopPage(1);
 		setLobbyEditingName(false);
 		soundManager.playBuy();
@@ -15027,16 +15115,16 @@ function App() {
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallButton, { variant: "compact" }),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								onClick: () => setGameState("players"),
-								className: "flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[130px] sm:max-w-[180px]",
+								className: "flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[175px] sm:max-w-[240px]",
 								title: "Change player or username",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "text-sm leading-none shrink-0",
 										children: activeSkinObj.emoji
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "truncate",
-										children: activePlayer.username
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+										player: activePlayer,
+										compact: true
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3 h-3 text-stone-400 shrink-0" })
 								]
@@ -15094,10 +15182,10 @@ function App() {
 											className: "text-[11px] font-semibold uppercase tracking-wider text-stone-400",
 											children: "Active Player"
 										}), !lobbyEditingName ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-2 mt-0.5",
+											className: "flex items-center gap-2 mt-0.5 min-w-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-bold text-base text-stone-100 truncate",
-												children: activePlayer.username
+												className: "font-bold text-base text-stone-100 min-w-0",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, { player: activePlayer })
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 												onClick: () => {
 													setUsernameDraft(activePlayer.username);
@@ -15117,10 +15205,11 @@ function App() {
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 													type: "text",
 													value: usernameDraft,
-													maxLength: 24,
+													maxLength: 25,
 													autoFocus: true,
-													onChange: (e) => setUsernameDraft(e.target.value),
-													placeholder: "Enter username",
+													onKeyDown: (e) => handleUsernameInputKeyDown(e, setUsernameDraft),
+													onChange: (e) => handleUsernameInputChange(e, setUsernameDraft),
+													placeholder: "Enter @username",
 													className: "w-full max-w-[200px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-sm text-stone-100 focus:outline-none focus:border-yellow-400"
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -15220,7 +15309,7 @@ function App() {
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "text-lg font-extrabold text-stone-100",
-												children: activePlayer.username
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, { player: activePlayer })
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-xs text-stone-400 flex items-center gap-3 mt-0.5 tabular-nums",
@@ -15250,9 +15339,10 @@ function App() {
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 											type: "text",
 											value: usernameDraft,
-											maxLength: 24,
-											onChange: (e) => setUsernameDraft(e.target.value),
-											placeholder: "Enter your username...",
+											maxLength: 25,
+											onKeyDown: (e) => handleUsernameInputKeyDown(e, setUsernameDraft),
+											onChange: (e) => handleUsernameInputChange(e, setUsernameDraft),
+											placeholder: "Enter your @username...",
 											className: "w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -15300,9 +15390,10 @@ function App() {
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 																type: "text",
 																value: editingPlayerName,
-																maxLength: 24,
+																maxLength: 25,
 																autoFocus: true,
-																onChange: (e) => setEditingPlayerName(e.target.value),
+																onKeyDown: (e) => handleUsernameInputKeyDown(e, setEditingPlayerName),
+																onChange: (e) => handleUsernameInputChange(e, setEditingPlayerName),
 																className: "w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
 															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 																type: "submit",
@@ -15310,8 +15401,11 @@ function App() {
 																children: "Save"
 															})]
 														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															className: "font-bold text-sm text-stone-100 truncate",
-															children: player.username
+															className: "font-bold text-sm text-stone-100",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+																player,
+																compact: true
+															})
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 															className: "text-[11px] text-stone-400 mt-0.5 tabular-nums truncate",
 															children: [
@@ -15326,7 +15420,7 @@ function App() {
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														onClick: () => {
 															setEditingPlayerId(player.id);
-															setEditingPlayerName(player.username);
+															setEditingPlayerName(formatUsername(player.username));
 														},
 														className: "p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 transition-colors",
 														title: "Rename player",
@@ -15342,7 +15436,7 @@ function App() {
 												onClick: () => switchPlayer(player.id),
 												disabled: isCurrent,
 												className: `w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${isCurrent ? "bg-yellow-400 text-stone-950 cursor-default" : "bg-stone-800 hover:bg-stone-700 text-stone-200"}`,
-												children: isCurrent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Active Player" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Switch to ", player.username] })
+												children: isCurrent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Active Player" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Switch to ", formatUsername(player.username)] })
 											})]
 										}, player.id);
 									})
@@ -15362,9 +15456,10 @@ function App() {
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 										type: "text",
 										value: newPlayerName,
-										maxLength: 24,
-										onChange: (e) => setNewPlayerName(e.target.value),
-										placeholder: `New player name (e.g. Player ${players.length + 1})`,
+										maxLength: 25,
+										onKeyDown: (e) => handleUsernameInputKeyDown(e, setNewPlayerName),
+										onChange: (e) => handleUsernameInputChange(e, setNewPlayerName),
+										placeholder: `New player name (e.g. @Player ${players.length + 1})`,
 										className: "flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "submit",
@@ -15538,7 +15633,10 @@ function App() {
 										children: "PLAYER:"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "text-stone-100",
-										children: activePlayer.username
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+											player: activePlayer,
+											compact: true
+										})
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -15658,10 +15756,14 @@ function App() {
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 								className: "text-stone-400 text-sm mt-1",
 								children: [
-									"Great run, ",
+									"Great run,",
+									" ",
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-stone-200 font-semibold",
-										children: activePlayer.username
+										className: "text-stone-200 font-semibold inline-flex align-middle",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+											player: activePlayer,
+											compact: true
+										})
 									}),
 									"! You collected the keys and reached the exit portal."
 								]
@@ -15780,7 +15882,10 @@ function App() {
 														type: "button",
 														onClick: () => setAdminTargetPlayerId(p.id),
 														className: `px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors ${isSelected ? "border-yellow-400 bg-yellow-400/15 text-yellow-300" : "border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700"}`,
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: pSkin.emoji }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: p.username })]
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: pSkin.emoji }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+															player: p,
+															compact: true
+														})]
 													}, p.id);
 												})
 											}),
@@ -15789,10 +15894,80 @@ function App() {
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 													className: "text-base",
 													children: targetSkin.emoji
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Granting coins to ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-													className: "text-stone-100",
-													children: targetPlayer.username
-												})] })]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "flex items-center gap-1.5 flex-wrap",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Managing" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+														className: "text-stone-100 inline-flex items-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+															player: targetPlayer,
+															compact: true
+														})
+													})]
+												})]
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-semibold uppercase tracking-wider text-stone-400",
+													children: "Username Badges"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-bold text-stone-100",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+														player: targetPlayer,
+														compact: true
+													})
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => updateAdminBadges(targetPlayer.id, { hasCheckmark: !targetPlayer.hasCheckmark }),
+													className: `py-2.5 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-colors ${targetPlayer.hasCheckmark ? "border-sky-400 bg-sky-400/15 text-sky-300" : "border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700"}`,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "flex items-center gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BadgeCheck, { className: "w-4 h-4 text-sky-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Verified Checkmark" })]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] uppercase",
+														children: targetPlayer.hasCheckmark ? "ON" : "OFF"
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => updateAdminBadges(targetPlayer.id, { hasAdminSign: !targetPlayer.hasAdminSign }),
+													className: `py-2.5 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-colors ${targetPlayer.hasAdminSign ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700"}`,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "flex items-center gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "w-4 h-4 text-amber-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ADMIN Sign" })]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] uppercase",
+														children: targetPlayer.hasAdminSign ? "ON" : "OFF"
+													})]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => updateAdminBadges(targetPlayer.id, {
+														hasCheckmark: true,
+														hasAdminSign: true
+													}),
+													className: "px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold",
+													children: "Put Both (Checkmark + ADMIN)"
+												}), (targetPlayer.hasCheckmark || targetPlayer.hasAdminSign) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => updateAdminBadges(targetPlayer.id, {
+														hasCheckmark: false,
+														hasAdminSign: false
+													}),
+													className: "px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-400 text-xs font-semibold",
+													children: "Clear Badges"
+												})]
 											})
 										]
 									}),
