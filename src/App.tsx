@@ -8,7 +8,7 @@ import {
   Compass, Trophy, Volume2, VolumeX, Sparkles, Key, 
   Play, Coins, ShoppingBag, Check, Lock,
   Search, ChevronLeft, ChevronRight, RotateCcw,
-  Users, UserPlus, Pencil, Trash2
+  Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
@@ -404,7 +404,138 @@ const EXTRA_SKINS: Skin[] = (() => {
   return result;
 })();
 
-const SKINS: Skin[] = [...BASE_SKINS, ...EXTRA_SKINS];
+const WAVE2_CATEGORY_POOLS: Record<SkinCategory, { prefixes: string[]; nouns: { label: string; emoji: string }[] }> = {
+  creatures: {
+    prefixes: ['Neon', 'Phantom', 'Stealth', 'Lunar', 'Apex', 'Cobalt', 'Solar', 'Bionic', 'Feral', 'Royal'],
+    nouns: [
+      { label: 'Bat', emoji: '🦇' },
+      { label: 'Gorilla', emoji: '🦍' },
+      { label: 'Leopard', emoji: '🐆' },
+      { label: 'Cobra', emoji: '🐍' },
+      { label: 'Crocodile', emoji: '🐊' },
+      { label: 'Peacock', emoji: '🦚' },
+      { label: 'Parrot', emoji: '🦜' },
+      { label: 'Swan', emoji: '🦢' },
+      { label: 'Badger', emoji: '🦡' },
+      { label: 'Kraken', emoji: '🐙' },
+      { label: 'Pegasus', emoji: '🦄' },
+      { label: 'Leviathan', emoji: '🐋' },
+    ],
+  },
+  scifi: {
+    prefixes: ['Chrono', 'Nova', 'Warp', 'Vortex', 'Vector', 'Pulse', 'Zero-G', 'Ion', 'Matrix', 'Holo'],
+    nouns: [
+      { label: 'Starship', emoji: '🚀' },
+      { label: 'Probe', emoji: '🛰️' },
+      { label: 'Meteor', emoji: '☄️' },
+      { label: 'Beacon', emoji: '🚨' },
+      { label: 'Core', emoji: '⚛️' },
+      { label: 'Magnet', emoji: '🧲' },
+      { label: 'Telescope', emoji: '🔭' },
+      { label: 'Circuit', emoji: '🧩' },
+      { label: 'Reactor', emoji: '☢️' },
+      { label: 'Jetpack', emoji: '🎒' },
+      { label: 'NavCom', emoji: '🧭' },
+      { label: 'Signal', emoji: '📶' },
+    ],
+  },
+  food: {
+    prefixes: ['Caramel', 'Matcha', 'Velvet', 'Chili', 'Crunchy', 'Sugar', 'Maple', 'Truffle', 'Citrus', 'Double'],
+    nouns: [
+      { label: 'Pancakes', emoji: '🥞' },
+      { label: 'Gelato', emoji: '🍦' },
+      { label: 'Bagel', emoji: '🥯' },
+      { label: 'Burrito', emoji: '🌯' },
+      { label: 'Dumpling', emoji: '🥟' },
+      { label: 'Bento', emoji: '🍱' },
+      { label: 'Cookie', emoji: '🍪' },
+      { label: 'Pie', emoji: '🥧' },
+      { label: 'Shortcake', emoji: '🍰' },
+      { label: 'Popcorn', emoji: '🍿' },
+      { label: 'Pineapple', emoji: '🍍' },
+      { label: 'Strawberry', emoji: '🍓' },
+    ],
+  },
+  fantasy: {
+    prefixes: ['Mythic', 'Astral', 'Eldritch', 'Radiant', 'Frostbound', 'Infernal', 'Phantom', 'Sovereign', 'Verdant', 'Eternal'],
+    nouns: [
+      { label: 'Emberbird', emoji: '🐦‍🔥' },
+      { label: 'Scepter', emoji: '🪄' },
+      { label: 'Amulet', emoji: '🧿' },
+      { label: 'Aegis', emoji: '🛡️' },
+      { label: 'Gauntlet', emoji: '🧤' },
+      { label: 'Lantern', emoji: '🏮' },
+      { label: 'Hourglass', emoji: '⏳' },
+      { label: 'MasterKey', emoji: '🗝️' },
+      { label: 'Gemstone', emoji: '💎' },
+      { label: 'DragonEgg', emoji: '🥚' },
+      { label: 'Oni', emoji: '👺' },
+      { label: 'Sprite', emoji: '🧚' },
+    ],
+  },
+  nature: {
+    prefixes: ['Aurora', 'Tidal', 'Solar', 'Canyon', 'Monsoon', 'Ember', 'Horizon', 'Alpine', 'Dewdrop', 'Comet'],
+    nouns: [
+      { label: 'Sunflower', emoji: '🌻' },
+      { label: 'Hibiscus', emoji: '🌺' },
+      { label: 'Blossom', emoji: '🌸' },
+      { label: 'Pine', emoji: '🌲' },
+      { label: 'Palm', emoji: '🌴' },
+      { label: 'Volcano', emoji: '🌋' },
+      { label: 'Rainbow', emoji: '🌈' },
+      { label: 'Tempest', emoji: '🌪️' },
+      { label: 'Thunder', emoji: '🌩️' },
+      { label: 'Crescent', emoji: '🌙' },
+      { label: 'Solstice', emoji: '☀️' },
+      { label: 'Shamrock', emoji: '🍀' },
+    ],
+  },
+};
+
+const WAVE2_SKINS: Skin[] = (() => {
+  const result: Skin[] = [];
+  const categories: SkinCategory[] = ['creatures', 'scifi', 'food', 'fantasy', 'nature'];
+  let idx = 55 + EXTRA_SKINS.length; // 555 .. 1154 (600 characters)
+
+  for (const category of categories) {
+    const pool = WAVE2_CATEGORY_POOLS[category];
+    for (let p = 0; p < pool.prefixes.length; p++) {
+      for (let n = 0; n < pool.nouns.length; n++) {
+        const localIndex = result.length;
+        const tierSlot = (p * pool.nouns.length + n) % 10;
+        let rarity: SkinRarity = 'Common';
+        let price = 100;
+        if (tierSlot <= 3) {
+          rarity = 'Common';
+          price = 50 + ((localIndex % 6) * 50); // 50 .. 300
+        } else if (tierSlot <= 6) {
+          rarity = 'Rare';
+          price = 350 + ((localIndex % 6) * 100); // 350 .. 850
+        } else if (tierSlot <= 8) {
+          rarity = 'Epic';
+          price = 1000 + ((localIndex % 4) * 500); // 1000 .. 2500
+        } else {
+          rarity = 'Mythic';
+          price = 3000 + ((localIndex % 5) * 500); // 3000 .. 5000
+        }
+
+        result.push({
+          id: `skin_${idx}`,
+          name: `${pool.prefixes[p]} ${pool.nouns[n].label}`,
+          price,
+          style: AURA_STYLES[idx % AURA_STYLES.length],
+          emoji: pool.nouns[n].emoji,
+          category,
+          rarity,
+        });
+        idx++;
+      }
+    }
+  }
+  return result;
+})();
+
+const SKINS: Skin[] = [...BASE_SKINS, ...EXTRA_SKINS, ...WAVE2_SKINS];
 
 const SHOP_CATEGORIES: { id: 'all' | 'unlocked' | SkinCategory; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -603,7 +734,7 @@ function VirtualJoystick({ label, activeGame, onMove }: VirtualJoystickProps) {
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>('arcade');
-  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players'>('menu');
+  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin'>('menu');
   const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
   const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
   const prevPlayerPosRef = useRef<Position>({ x: 9, y: 13 });
@@ -654,9 +785,22 @@ export default function App() {
   const [shopCategory, setShopCategory] = useState<'all' | 'unlocked' | SkinCategory>('all');
   const [shopPage, setShopPage] = useState<number>(1);
 
+  // Admin Console state
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [adminPasscode, setAdminPasscode] = useState<string>('');
+  const [adminPassError, setAdminPassError] = useState<string | null>(null);
+  const [adminTargetPlayerId, setAdminTargetPlayerId] = useState<string>(activePlayer.id);
+  const [adminCoinAmount, setAdminCoinAmount] = useState<string>('1000');
+
   useEffect(() => {
     setUsernameDraft(activePlayer.username);
   }, [activePlayer.id, activePlayer.username]);
+
+  useEffect(() => {
+    if (!players.some(p => p.id === adminTargetPlayerId)) {
+      setAdminTargetPlayerId(activePlayer.id);
+    }
+  }, [players, activePlayer.id, adminTargetPlayerId]);
 
   useEffect(() => {
     try {
@@ -682,6 +826,36 @@ export default function App() {
       prev.map(p => (p.id === targetId ? { ...p, pacCoins: p.pacCoins + amount } : p))
     );
     setCoinsEarnedThisRun(prev => prev + amount);
+  };
+
+  const handleAdminUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPasscode.trim() === '3443') {
+      setAdminUnlocked(true);
+      setAdminPasscode('');
+      setAdminPassError(null);
+      setAdminTargetPlayerId(activePlayer.id);
+      soundManager.playBuy();
+      showNotification('Admin Console unlocked!');
+    } else {
+      setAdminPassError('Incorrect passcode. Please try again.');
+      soundManager.playKey();
+    }
+  };
+
+  const grantAdminCoins = (targetId: string, amount: number) => {
+    if (!adminUnlocked) return;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showNotification('Enter a positive PAC coin amount.');
+      return;
+    }
+    const cleanAmount = Math.floor(amount);
+    const target = players.find(p => p.id === targetId) || activePlayer;
+    setPlayers(prev =>
+      prev.map(p => (p.id === target.id ? { ...p, pacCoins: p.pacCoins + cleanAmount } : p))
+    );
+    soundManager.playBuy();
+    showNotification(`Gave +${cleanAmount.toLocaleString()} PAC to ${target.username}!`);
   };
 
   const recordWinStats = (finalScore: number) => {
@@ -967,10 +1141,14 @@ export default function App() {
           </span>
         </div>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-300">
+        <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-stone-300">
           <button onClick={() => setGameState('menu')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'menu' ? 'text-yellow-400' : ''}`}>Lobby</button>
           <button onClick={() => setGameState('players')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'players' ? 'text-yellow-400' : ''}`}>Players ({players.length})</button>
-          <button onClick={() => setGameState('shop')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'shop' ? 'text-yellow-400' : ''}`}>Character Shop ({SKINS.length})</button>
+          <button onClick={() => setGameState('shop')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'shop' ? 'text-yellow-400' : ''}`}>Shop ({SKINS.length})</button>
+          <button onClick={() => { setAdminPassError(null); setGameState('admin'); }} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === 'admin' ? 'text-yellow-400' : ''}`}>
+            <Shield className="w-3.5 h-3.5" />
+            <span>Admin</span>
+          </button>
           <button onClick={initGame} className="hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0">Start Game</button>
         </nav>
 
@@ -1660,6 +1838,186 @@ export default function App() {
             </div>
           </div>
         )}
+        {gameState === 'admin' && (() => {
+          const targetPlayer = players.find(p => p.id === adminTargetPlayerId) || activePlayer;
+          const targetSkin = SKINS.find(s => s.id === targetPlayer.selectedSkin) || SKINS[0];
+          const quickAmounts = [500, 1000, 5000, 25000, 100000];
+
+          return (
+            <div className="w-full max-w-xl bg-stone-900 border border-stone-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${adminUnlocked ? 'bg-emerald-500/20' : 'bg-yellow-500/20'}`}>
+                    {adminUnlocked ? (
+                      <ShieldCheck className="w-6 h-6 text-emerald-400" />
+                    ) : (
+                      <Shield className="w-6 h-6 text-yellow-400" />
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black">Admin Console</h2>
+                    <p className="text-xs text-stone-400">
+                      {adminUnlocked
+                        ? 'Grant PAC coins to yourself or any player profile.'
+                        : 'Enter the admin password to unlock PAC coin controls.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setGameState('menu')}
+                  className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  Back to Lobby
+                </button>
+              </div>
+
+              {!adminUnlocked ? (
+                <form onSubmit={handleAdminUnlock} className="bg-stone-950/80 border border-stone-800 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center gap-3 text-stone-300">
+                    <Lock className="w-5 h-5 text-yellow-400 shrink-0" />
+                    <span className="text-sm font-semibold">Admin Password Required</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      value={adminPasscode}
+                      autoFocus
+                      onChange={e => {
+                        setAdminPasscode(e.target.value);
+                        if (adminPassError) setAdminPassError(null);
+                      }}
+                      placeholder="Enter password..."
+                      className="w-full bg-stone-900 border border-stone-800 rounded-xl px-4 py-3 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors tracking-widest"
+                    />
+                    {adminPassError && (
+                      <p className="text-xs font-semibold text-red-400">{adminPassError}</p>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-3 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm transition-all"
+                  >
+                    Unlock Admin Console
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-5">
+                  {/* Target Player Picker */}
+                  <div className="bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                        Select Player
+                      </span>
+                      <div className="flex items-center gap-1.5 text-yellow-400 text-xs font-bold tabular-nums">
+                        <Coins className="w-4 h-4" />
+                        <span>{targetPlayer.pacCoins.toLocaleString()} PAC</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {players.map(p => {
+                        const isSelected = p.id === targetPlayer.id;
+                        const pSkin = SKINS.find(s => s.id === p.selectedSkin) || SKINS[0];
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setAdminTargetPlayerId(p.id)}
+                            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors ${
+                              isSelected
+                                ? 'border-yellow-400 bg-yellow-400/15 text-yellow-300'
+                                : 'border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700'
+                            }`}
+                          >
+                            <span>{pSkin.emoji}</span>
+                            <span>{p.username}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pt-2 border-t border-stone-800/80 flex items-center gap-3 text-xs text-stone-400">
+                      <span className="text-base">{targetSkin.emoji}</span>
+                      <span>
+                        Granting coins to <strong className="text-stone-100">{targetPlayer.username}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Quick Coin Grants */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                      Quick Give PAC Coins
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {quickAmounts.map(amt => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => grantAdminCoins(targetPlayer.id, amt)}
+                          className="py-3 px-3 rounded-xl bg-stone-950 hover:bg-yellow-400/15 border border-stone-800 hover:border-yellow-400/60 text-yellow-400 font-bold text-xs tabular-nums flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          <span>+{amt.toLocaleString()} PAC</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Coin Amount */}
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      const parsed = parseInt(adminCoinAmount, 10);
+                      grantAdminCoins(targetPlayer.id, parsed);
+                    }}
+                    className="space-y-2.5 pt-2 border-t border-stone-800"
+                  >
+                    <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block">
+                      Custom Amount
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={10000000}
+                        value={adminCoinAmount}
+                        onChange={e => setAdminCoinAmount(e.target.value)}
+                        placeholder="Enter PAC coins..."
+                        className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                      >
+                        <Coins className="w-4 h-4" />
+                        <span>Give PAC Coins</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="pt-2 border-t border-stone-800 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminUnlocked(false);
+                        setAdminPasscode('');
+                        setAdminPassError(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Lock Admin</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </main>
 
       <footer className="hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
@@ -1691,12 +2049,21 @@ export default function App() {
           </button>
           <button
             onClick={() => setGameState('shop')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'shop' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
             <ShoppingBag className="w-5 h-5" />
             <span>Shop</span>
+          </button>
+          <button
+            onClick={() => { setAdminPassError(null); setGameState('admin'); }}
+            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+              gameState === 'admin' ? 'text-yellow-400' : 'text-stone-400'
+            }`}
+          >
+            <Shield className="w-5 h-5" />
+            <span>Admin</span>
           </button>
         </nav>
       )}

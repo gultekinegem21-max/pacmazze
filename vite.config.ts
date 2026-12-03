@@ -24,7 +24,7 @@ export default defineConfig(() => {
           name: 'PACMAZZE',
           short_name: 'PACMAZZE',
           description:
-            'An immersive arcade Pac-Man maze adventure game with 555 unlockable characters, themes, keys, PAC coins, and a center exit portal.',
+            'An immersive arcade Pac-Man maze adventure game with 1,155 unlockable characters, themes, keys, PAC coins, and a center exit portal.',
           theme_color: '#09090b',
           background_color: '#09090b',
           display: 'standalone',

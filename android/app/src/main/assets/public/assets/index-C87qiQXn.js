@@ -11887,6 +11887,29 @@ var Search = createLucideIcon("search", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ShieldCheck = createLucideIcon("shield-check", [["path", {
+	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+	key: "oel41y"
+}], ["path", {
+	d: "m9 12 2 2 4-4",
+	key: "dzmm74"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Shield = createLucideIcon("shield", [["path", {
+	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+	key: "oel41y"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ShoppingBag = createLucideIcon("shopping-bag", [
 	["path", {
 		d: "M16 10a4 4 0 0 1-8 0",
@@ -13675,7 +13698,377 @@ var EXTRA_SKINS = (() => {
 	}
 	return result;
 })();
-var SKINS = [...BASE_SKINS, ...EXTRA_SKINS];
+var WAVE2_CATEGORY_POOLS = {
+	creatures: {
+		prefixes: [
+			"Neon",
+			"Phantom",
+			"Stealth",
+			"Lunar",
+			"Apex",
+			"Cobalt",
+			"Solar",
+			"Bionic",
+			"Feral",
+			"Royal"
+		],
+		nouns: [
+			{
+				label: "Bat",
+				emoji: "🦇"
+			},
+			{
+				label: "Gorilla",
+				emoji: "🦍"
+			},
+			{
+				label: "Leopard",
+				emoji: "🐆"
+			},
+			{
+				label: "Cobra",
+				emoji: "🐍"
+			},
+			{
+				label: "Crocodile",
+				emoji: "🐊"
+			},
+			{
+				label: "Peacock",
+				emoji: "🦚"
+			},
+			{
+				label: "Parrot",
+				emoji: "🦜"
+			},
+			{
+				label: "Swan",
+				emoji: "🦢"
+			},
+			{
+				label: "Badger",
+				emoji: "🦡"
+			},
+			{
+				label: "Kraken",
+				emoji: "🐙"
+			},
+			{
+				label: "Pegasus",
+				emoji: "🦄"
+			},
+			{
+				label: "Leviathan",
+				emoji: "🐋"
+			}
+		]
+	},
+	scifi: {
+		prefixes: [
+			"Chrono",
+			"Nova",
+			"Warp",
+			"Vortex",
+			"Vector",
+			"Pulse",
+			"Zero-G",
+			"Ion",
+			"Matrix",
+			"Holo"
+		],
+		nouns: [
+			{
+				label: "Starship",
+				emoji: "🚀"
+			},
+			{
+				label: "Probe",
+				emoji: "🛰️"
+			},
+			{
+				label: "Meteor",
+				emoji: "☄️"
+			},
+			{
+				label: "Beacon",
+				emoji: "🚨"
+			},
+			{
+				label: "Core",
+				emoji: "⚛️"
+			},
+			{
+				label: "Magnet",
+				emoji: "🧲"
+			},
+			{
+				label: "Telescope",
+				emoji: "🔭"
+			},
+			{
+				label: "Circuit",
+				emoji: "🧩"
+			},
+			{
+				label: "Reactor",
+				emoji: "☢️"
+			},
+			{
+				label: "Jetpack",
+				emoji: "🎒"
+			},
+			{
+				label: "NavCom",
+				emoji: "🧭"
+			},
+			{
+				label: "Signal",
+				emoji: "📶"
+			}
+		]
+	},
+	food: {
+		prefixes: [
+			"Caramel",
+			"Matcha",
+			"Velvet",
+			"Chili",
+			"Crunchy",
+			"Sugar",
+			"Maple",
+			"Truffle",
+			"Citrus",
+			"Double"
+		],
+		nouns: [
+			{
+				label: "Pancakes",
+				emoji: "🥞"
+			},
+			{
+				label: "Gelato",
+				emoji: "🍦"
+			},
+			{
+				label: "Bagel",
+				emoji: "🥯"
+			},
+			{
+				label: "Burrito",
+				emoji: "🌯"
+			},
+			{
+				label: "Dumpling",
+				emoji: "🥟"
+			},
+			{
+				label: "Bento",
+				emoji: "🍱"
+			},
+			{
+				label: "Cookie",
+				emoji: "🍪"
+			},
+			{
+				label: "Pie",
+				emoji: "🥧"
+			},
+			{
+				label: "Shortcake",
+				emoji: "🍰"
+			},
+			{
+				label: "Popcorn",
+				emoji: "🍿"
+			},
+			{
+				label: "Pineapple",
+				emoji: "🍍"
+			},
+			{
+				label: "Strawberry",
+				emoji: "🍓"
+			}
+		]
+	},
+	fantasy: {
+		prefixes: [
+			"Mythic",
+			"Astral",
+			"Eldritch",
+			"Radiant",
+			"Frostbound",
+			"Infernal",
+			"Phantom",
+			"Sovereign",
+			"Verdant",
+			"Eternal"
+		],
+		nouns: [
+			{
+				label: "Emberbird",
+				emoji: "🐦‍🔥"
+			},
+			{
+				label: "Scepter",
+				emoji: "🪄"
+			},
+			{
+				label: "Amulet",
+				emoji: "🧿"
+			},
+			{
+				label: "Aegis",
+				emoji: "🛡️"
+			},
+			{
+				label: "Gauntlet",
+				emoji: "🧤"
+			},
+			{
+				label: "Lantern",
+				emoji: "🏮"
+			},
+			{
+				label: "Hourglass",
+				emoji: "⏳"
+			},
+			{
+				label: "MasterKey",
+				emoji: "🗝️"
+			},
+			{
+				label: "Gemstone",
+				emoji: "💎"
+			},
+			{
+				label: "DragonEgg",
+				emoji: "🥚"
+			},
+			{
+				label: "Oni",
+				emoji: "👺"
+			},
+			{
+				label: "Sprite",
+				emoji: "🧚"
+			}
+		]
+	},
+	nature: {
+		prefixes: [
+			"Aurora",
+			"Tidal",
+			"Solar",
+			"Canyon",
+			"Monsoon",
+			"Ember",
+			"Horizon",
+			"Alpine",
+			"Dewdrop",
+			"Comet"
+		],
+		nouns: [
+			{
+				label: "Sunflower",
+				emoji: "🌻"
+			},
+			{
+				label: "Hibiscus",
+				emoji: "🌺"
+			},
+			{
+				label: "Blossom",
+				emoji: "🌸"
+			},
+			{
+				label: "Pine",
+				emoji: "🌲"
+			},
+			{
+				label: "Palm",
+				emoji: "🌴"
+			},
+			{
+				label: "Volcano",
+				emoji: "🌋"
+			},
+			{
+				label: "Rainbow",
+				emoji: "🌈"
+			},
+			{
+				label: "Tempest",
+				emoji: "🌪️"
+			},
+			{
+				label: "Thunder",
+				emoji: "🌩️"
+			},
+			{
+				label: "Crescent",
+				emoji: "🌙"
+			},
+			{
+				label: "Solstice",
+				emoji: "☀️"
+			},
+			{
+				label: "Shamrock",
+				emoji: "🍀"
+			}
+		]
+	}
+};
+var WAVE2_SKINS = (() => {
+	const result = [];
+	const categories = [
+		"creatures",
+		"scifi",
+		"food",
+		"fantasy",
+		"nature"
+	];
+	let idx = 55 + EXTRA_SKINS.length;
+	for (const category of categories) {
+		const pool = WAVE2_CATEGORY_POOLS[category];
+		for (let p = 0; p < pool.prefixes.length; p++) for (let n = 0; n < pool.nouns.length; n++) {
+			const localIndex = result.length;
+			const tierSlot = (p * pool.nouns.length + n) % 10;
+			let rarity = "Common";
+			let price = 100;
+			if (tierSlot <= 3) {
+				rarity = "Common";
+				price = 50 + localIndex % 6 * 50;
+			} else if (tierSlot <= 6) {
+				rarity = "Rare";
+				price = 350 + localIndex % 6 * 100;
+			} else if (tierSlot <= 8) {
+				rarity = "Epic";
+				price = 1e3 + localIndex % 4 * 500;
+			} else {
+				rarity = "Mythic";
+				price = 3e3 + localIndex % 5 * 500;
+			}
+			result.push({
+				id: `skin_${idx}`,
+				name: `${pool.prefixes[p]} ${pool.nouns[n].label}`,
+				price,
+				style: AURA_STYLES[idx % AURA_STYLES.length],
+				emoji: pool.nouns[n].emoji,
+				category,
+				rarity
+			});
+			idx++;
+		}
+	}
+	return result;
+})();
+var SKINS = [
+	...BASE_SKINS,
+	...EXTRA_SKINS,
+	...WAVE2_SKINS
+];
 var SHOP_CATEGORIES = [
 	{
 		id: "all",
@@ -14259,9 +14652,21 @@ function App() {
 	const [shopSearch, setShopSearch] = (0, import_react.useState)("");
 	const [shopCategory, setShopCategory] = (0, import_react.useState)("all");
 	const [shopPage, setShopPage] = (0, import_react.useState)(1);
+	const [adminUnlocked, setAdminUnlocked] = (0, import_react.useState)(false);
+	const [adminPasscode, setAdminPasscode] = (0, import_react.useState)("");
+	const [adminPassError, setAdminPassError] = (0, import_react.useState)(null);
+	const [adminTargetPlayerId, setAdminTargetPlayerId] = (0, import_react.useState)(activePlayer.id);
+	const [adminCoinAmount, setAdminCoinAmount] = (0, import_react.useState)("1000");
 	(0, import_react.useEffect)(() => {
 		setUsernameDraft(activePlayer.username);
 	}, [activePlayer.id, activePlayer.username]);
+	(0, import_react.useEffect)(() => {
+		if (!players.some((p) => p.id === adminTargetPlayerId)) setAdminTargetPlayerId(activePlayer.id);
+	}, [
+		players,
+		activePlayer.id,
+		adminTargetPlayerId
+	]);
 	(0, import_react.useEffect)(() => {
 		try {
 			localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
@@ -14283,6 +14688,35 @@ function App() {
 			pacCoins: p.pacCoins + amount
 		} : p));
 		setCoinsEarnedThisRun((prev) => prev + amount);
+	};
+	const handleAdminUnlock = (e) => {
+		e.preventDefault();
+		if (adminPasscode.trim() === "3443") {
+			setAdminUnlocked(true);
+			setAdminPasscode("");
+			setAdminPassError(null);
+			setAdminTargetPlayerId(activePlayer.id);
+			soundManager.playBuy();
+			showNotification("Admin Console unlocked!");
+		} else {
+			setAdminPassError("Incorrect passcode. Please try again.");
+			soundManager.playKey();
+		}
+	};
+	const grantAdminCoins = (targetId, amount) => {
+		if (!adminUnlocked) return;
+		if (!Number.isFinite(amount) || amount <= 0) {
+			showNotification("Enter a positive PAC coin amount.");
+			return;
+		}
+		const cleanAmount = Math.floor(amount);
+		const target = players.find((p) => p.id === targetId) || activePlayer;
+		setPlayers((prev) => prev.map((p) => p.id === target.id ? {
+			...p,
+			pacCoins: p.pacCoins + cleanAmount
+		} : p));
+		soundManager.playBuy();
+		showNotification(`Gave +${cleanAmount.toLocaleString()} PAC to ${target.username}!`);
 	};
 	const recordWinStats = (finalScore) => {
 		const targetId = activePlayerIdRef.current;
@@ -14547,7 +14981,7 @@ function App() {
 						})]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
-						className: "hidden md:flex items-center gap-6 text-sm font-medium text-stone-300",
+						className: "hidden md:flex items-center gap-5 text-sm font-medium text-stone-300",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => setGameState("menu"),
@@ -14567,10 +15001,18 @@ function App() {
 								onClick: () => setGameState("shop"),
 								className: `hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === "shop" ? "text-yellow-400" : ""}`,
 								children: [
-									"Character Shop (",
+									"Shop (",
 									SKINS.length,
 									")"
 								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								onClick: () => {
+									setAdminPassError(null);
+									setGameState("admin");
+								},
+								className: `hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === "admin" ? "text-yellow-400" : ""}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Admin" })]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: initGame,
@@ -15253,7 +15695,176 @@ function App() {
 								})]
 							})
 						]
-					})
+					}),
+					gameState === "admin" && (() => {
+						const targetPlayer = players.find((p) => p.id === adminTargetPlayerId) || activePlayer;
+						const targetSkin = SKINS.find((s) => s.id === targetPlayer.selectedSkin) || SKINS[0];
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "w-full max-w-xl bg-stone-900 border border-stone-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center justify-between gap-4",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: `w-10 h-10 rounded-xl flex items-center justify-center ${adminUnlocked ? "bg-emerald-500/20" : "bg-yellow-500/20"}`,
+										children: adminUnlocked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-6 h-6 text-emerald-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "w-6 h-6 text-yellow-400" })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+										className: "text-2xl font-black",
+										children: "Admin Console"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs text-stone-400",
+										children: adminUnlocked ? "Grant PAC coins to yourself or any player profile." : "Enter the admin password to unlock PAC coin controls."
+									})] })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									onClick: () => setGameState("menu"),
+									className: "px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0",
+									children: "Back to Lobby"
+								})]
+							}), !adminUnlocked ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+								onSubmit: handleAdminUnlock,
+								className: "bg-stone-950/80 border border-stone-800 rounded-2xl p-6 space-y-4",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-3 text-stone-300",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-5 h-5 text-yellow-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-sm font-semibold",
+											children: "Admin Password Required"
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "password",
+											inputMode: "numeric",
+											value: adminPasscode,
+											autoFocus: true,
+											onChange: (e) => {
+												setAdminPasscode(e.target.value);
+												if (adminPassError) setAdminPassError(null);
+											},
+											placeholder: "Enter password...",
+											className: "w-full bg-stone-900 border border-stone-800 rounded-xl px-4 py-3 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors tracking-widest"
+										}), adminPassError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-xs font-semibold text-red-400",
+											children: adminPassError
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "submit",
+										className: "w-full py-3 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm transition-all",
+										children: "Unlock Admin Console"
+									})
+								]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-semibold uppercase tracking-wider text-stone-400",
+													children: "Select Player"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-1.5 text-yellow-400 text-xs font-bold tabular-nums",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coins, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [targetPlayer.pacCoins.toLocaleString(), " PAC"] })]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "flex flex-wrap gap-2",
+												children: players.map((p) => {
+													const isSelected = p.id === targetPlayer.id;
+													const pSkin = SKINS.find((s) => s.id === p.selectedSkin) || SKINS[0];
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: () => setAdminTargetPlayerId(p.id),
+														className: `px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors ${isSelected ? "border-yellow-400 bg-yellow-400/15 text-yellow-300" : "border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700"}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: pSkin.emoji }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: p.username })]
+													}, p.id);
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "pt-2 border-t border-stone-800/80 flex items-center gap-3 text-xs text-stone-400",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-base",
+													children: targetSkin.emoji
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Granting coins to ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-stone-100",
+													children: targetPlayer.username
+												})] })]
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-xs font-semibold uppercase tracking-wider text-stone-400",
+											children: "Quick Give PAC Coins"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5",
+											children: [
+												500,
+												1e3,
+												5e3,
+												25e3,
+												1e5
+											].map((amt) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => grantAdminCoins(targetPlayer.id, amt),
+												className: "py-3 px-3 rounded-xl bg-stone-950 hover:bg-yellow-400/15 border border-stone-800 hover:border-yellow-400/60 text-yellow-400 font-bold text-xs tabular-nums flex items-center justify-center gap-1.5 transition-colors",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coins, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+													"+",
+													amt.toLocaleString(),
+													" PAC"
+												] })]
+											}, amt))
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+										onSubmit: (e) => {
+											e.preventDefault();
+											const parsed = parseInt(adminCoinAmount, 10);
+											grantAdminCoins(targetPlayer.id, parsed);
+										},
+										className: "space-y-2.5 pt-2 border-t border-stone-800",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											className: "text-xs font-semibold uppercase tracking-wider text-stone-400 block",
+											children: "Custom Amount"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-col sm:flex-row gap-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "number",
+												min: 1,
+												max: 1e7,
+												value: adminCoinAmount,
+												onChange: (e) => setAdminCoinAmount(e.target.value),
+												placeholder: "Enter PAC coins...",
+												className: "flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 tabular-nums"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "submit",
+												className: "px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coins, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Give PAC Coins" })]
+											})]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "pt-2 border-t border-stone-800 flex justify-end",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												setAdminUnlocked(false);
+												setAdminPasscode("");
+												setAdminPassError(null);
+											},
+											className: "px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lock Admin" })]
+										})
+									})
+								]
+							})]
+						});
+					})()
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", {
@@ -15276,8 +15887,16 @@ function App() {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						onClick: () => setGameState("shop"),
-						className: `flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${gameState === "shop" ? "text-yellow-400" : "text-stone-400"}`,
+						className: `flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${gameState === "shop" ? "text-yellow-400" : "text-stone-400"}`,
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShoppingBag, { className: "w-5 h-5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Shop" })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						onClick: () => {
+							setAdminPassError(null);
+							setGameState("admin");
+						},
+						className: `flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${gameState === "admin" ? "text-yellow-400" : "text-stone-400"}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "w-5 h-5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Admin" })]
 					})
 				]
 			})
