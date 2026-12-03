@@ -11809,6 +11809,33 @@ var Download = createLucideIcon("download", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Image$1 = createLucideIcon("image", [
+	["rect", {
+		width: "18",
+		height: "18",
+		x: "3",
+		y: "3",
+		rx: "2",
+		ry: "2",
+		key: "1m3agn"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "9",
+		r: "2",
+		key: "af1f0g"
+	}],
+	["path", {
+		d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+		key: "1xmnt7"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Key = createLucideIcon("key", [
 	["path", {
 		d: "m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4",
@@ -11843,6 +11870,46 @@ var Lock = createLucideIcon("lock", [["rect", {
 	d: "M7 11V7a5 5 0 0 1 10 0v4",
 	key: "fwvmzm"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Palette = createLucideIcon("palette", [
+	["path", {
+		d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+		key: "e79jfc"
+	}],
+	["circle", {
+		cx: "13.5",
+		cy: "6.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "1okk4w"
+	}],
+	["circle", {
+		cx: "17.5",
+		cy: "10.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "f64h9f"
+	}],
+	["circle", {
+		cx: "6.5",
+		cy: "12.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "qy21gx"
+	}],
+	["circle", {
+		cx: "8.5",
+		cy: "7.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "fotxhn"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12039,6 +12106,26 @@ var Trophy = createLucideIcon("trophy", [
 	["path", {
 		d: "M6 9H4.5a1 1 0 0 1 0-5H6",
 		key: "tex48p"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Upload = createLucideIcon("upload", [
+	["path", {
+		d: "M12 3v12",
+		key: "1x0j5s"
+	}],
+	["path", {
+		d: "m17 8-5-5-5 5",
+		key: "7q97r8"
+	}],
+	["path", {
+		d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+		key: "ih7n3h"
 	}]
 ]);
 /**
@@ -13117,24 +13204,37 @@ function formatUsername(rawName, fallback = "Player 1") {
 	const cleanFallback = fallback.trim().replace(/^@+/, "").trim() || "Player 1";
 	return `@${(withoutLeadingAt || cleanFallback).slice(0, 24)}`;
 }
-function PlayerNameWithBadges({ player, compact = false }) {
+function getDisplayName(player) {
+	const cleanDisplay = typeof player.displayName === "string" ? player.displayName.trim() : "";
+	if (cleanDisplay) return cleanDisplay;
+	return formatUsername(player.username).replace(/^@+/, "") || "Player 1";
+}
+function PlayerNameWithBadges({ player, compact = false, showHandle = false }) {
+	const display = getDisplayName(player);
+	const handle = formatUsername(player.username);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-		className: "inline-flex items-center gap-1.5 min-w-0",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "truncate",
-				children: formatUsername(player.username)
-			}),
-			player.hasCheckmark && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BadgeCheck, {
-				className: `${compact ? "w-3.5 h-3.5" : "w-4 h-4"} text-sky-400 shrink-0`,
-				"aria-label": "Verified"
-			}),
-			player.hasAdminSign && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-				className: `inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400 to-red-500 text-stone-950 font-black uppercase tracking-wider shrink-0 ${compact ? "px-1 py-0.5 text-[9px] leading-none" : "px-1.5 py-0.5 text-[10px] leading-none"}`,
-				"aria-label": "Admin",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: compact ? "w-2.5 h-2.5" : "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ADMIN" })]
-			})
-		]
+		className: "inline-flex flex-col min-w-0",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+			className: "inline-flex items-center gap-1.5 min-w-0",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "truncate",
+					children: display
+				}),
+				player.hasCheckmark && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BadgeCheck, {
+					className: `${compact ? "w-3.5 h-3.5" : "w-4 h-4"} text-sky-400 shrink-0`,
+					"aria-label": "Verified"
+				}),
+				player.hasAdminSign && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: `inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400 to-red-500 text-stone-950 font-black uppercase tracking-wider shrink-0 ${compact ? "px-1 py-0.5 text-[9px] leading-none" : "px-1.5 py-0.5 text-[10px] leading-none"}`,
+					"aria-label": "Admin",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: compact ? "w-2.5 h-2.5" : "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ADMIN" })]
+				})
+			]
+		}), showHandle && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "text-[11px] font-medium text-stone-400 truncate leading-tight",
+			children: handle
+		})]
 	});
 }
 var STORAGE_PLAYERS_KEY = "pac_players";
@@ -13144,6 +13244,7 @@ function loadInitialPlayerState() {
 		players: [{
 			id: "player_1",
 			username: "@Player 1",
+			displayName: "Player 1",
 			pacCoins: 2222,
 			unlockedSkins: ["skin_0"],
 			selectedSkin: "skin_0",
@@ -13160,17 +13261,22 @@ function loadInitialPlayerState() {
 		if (savedPlayersRaw) {
 			const parsed = JSON.parse(savedPlayersRaw);
 			if (Array.isArray(parsed) && parsed.length > 0) {
-				const sanitized = parsed.map((p, idx) => ({
-					id: typeof p.id === "string" && p.id ? p.id : `player_${idx + 1}`,
-					username: typeof p.username === "string" && p.username.trim() ? formatUsername(p.username, `Player ${idx + 1}`) : `@Player ${idx + 1}`,
-					pacCoins: typeof p.pacCoins === "number" && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
-					unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ["skin_0"],
-					selectedSkin: typeof p.selectedSkin === "string" && p.selectedSkin ? p.selectedSkin : "skin_0",
-					highScore: typeof p.highScore === "number" && !isNaN(p.highScore) ? p.highScore : 0,
-					wins: typeof p.wins === "number" && !isNaN(p.wins) ? p.wins : 0,
-					hasCheckmark: Boolean(p.hasCheckmark),
-					hasAdminSign: Boolean(p.hasAdminSign)
-				}));
+				const sanitized = parsed.map((p, idx) => {
+					const username = typeof p.username === "string" && p.username.trim() ? formatUsername(p.username, `Player ${idx + 1}`) : `@Player ${idx + 1}`;
+					const displayName = typeof p.displayName === "string" && p.displayName.trim() ? p.displayName.trim().slice(0, 24) : username.replace(/^@+/, "");
+					return {
+						id: typeof p.id === "string" && p.id ? p.id : `player_${idx + 1}`,
+						username,
+						displayName,
+						pacCoins: typeof p.pacCoins === "number" && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
+						unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ["skin_0"],
+						selectedSkin: typeof p.selectedSkin === "string" && p.selectedSkin ? p.selectedSkin : "skin_0",
+						highScore: typeof p.highScore === "number" && !isNaN(p.highScore) ? p.highScore : 0,
+						wins: typeof p.wins === "number" && !isNaN(p.wins) ? p.wins : 0,
+						hasCheckmark: Boolean(p.hasCheckmark),
+						hasAdminSign: Boolean(p.hasAdminSign)
+					};
+				});
 				return {
 					players: sanitized,
 					activePlayerId: sanitized.some((p) => p.id === savedActiveId) && savedActiveId ? savedActiveId : sanitized[0].id
@@ -13197,6 +13303,7 @@ function loadInitialPlayerState() {
 		const defaultPlayer = {
 			id: "player_1",
 			username: "@Player 1",
+			displayName: "Player 1",
 			pacCoins: initialCoins,
 			unlockedSkins: initialUnlocked,
 			selectedSkin: initialSelected,
@@ -13212,6 +13319,7 @@ function loadInitialPlayerState() {
 			players: [{
 				id: "player_1",
 				username: "@Player 1",
+				displayName: "Player 1",
 				pacCoins: 2222,
 				unlockedSkins: ["skin_0"],
 				selectedSkin: "skin_0",
@@ -14142,24 +14250,380 @@ var SHOP_CATEGORIES = [
 	}
 ];
 var ITEMS_PER_PAGE = 24;
+var STANDARD_THEMES = [
+	"arcade",
+	"neon",
+	"retro"
+];
+var SPECIAL_THEMES = [
+	"royal_gold",
+	"volcanic_lava",
+	"crystal_glacier",
+	"galaxy_nebula",
+	"sakura_blossom",
+	"toxic_biohazard",
+	"abyssal_ocean",
+	"blood_eclipse",
+	"vapor_sunset",
+	"emerald_temple",
+	"lightning_storm",
+	"candy_pop",
+	"cyber_prism",
+	"desert_mirage",
+	"shadow_phantom",
+	"aurora_borealis",
+	"crimson_samurai",
+	"starlight_mint"
+];
+var CUSTOM_THEMES_STORAGE_KEY = "pac_custom_picture_themes";
+var CUSTOM_THEME_ACCENTS = {
+	gold: {
+		label: "Gold",
+		wall: "bg-amber-600/90 border-yellow-300 shadow-md shadow-amber-500/40",
+		dot: "bg-yellow-200",
+		text: "text-amber-100",
+		swatchWall: "bg-amber-400",
+		swatchDot: "bg-yellow-200"
+	},
+	cyan: {
+		label: "Cyan",
+		wall: "bg-sky-700/90 border-cyan-300 shadow-md shadow-cyan-400/40",
+		dot: "bg-cyan-200",
+		text: "text-sky-100",
+		swatchWall: "bg-cyan-400",
+		swatchDot: "bg-white"
+	},
+	fuchsia: {
+		label: "Neon Pink",
+		wall: "bg-fuchsia-700/90 border-pink-300 shadow-md shadow-fuchsia-500/40",
+		dot: "bg-pink-200",
+		text: "text-fuchsia-100",
+		swatchWall: "bg-fuchsia-500",
+		swatchDot: "bg-pink-200"
+	},
+	emerald: {
+		label: "Emerald",
+		wall: "bg-emerald-700/90 border-emerald-300 shadow-md shadow-emerald-400/40",
+		dot: "bg-lime-200",
+		text: "text-emerald-100",
+		swatchWall: "bg-emerald-400",
+		swatchDot: "bg-lime-200"
+	},
+	crimson: {
+		label: "Crimson",
+		wall: "bg-red-700/90 border-rose-300 shadow-md shadow-red-500/40",
+		dot: "bg-amber-200",
+		text: "text-rose-100",
+		swatchWall: "bg-red-500",
+		swatchDot: "bg-amber-200"
+	},
+	frost: {
+		label: "Frost",
+		wall: "bg-slate-700/90 border-white/80 shadow-md shadow-white/25",
+		dot: "bg-white",
+		text: "text-stone-100",
+		swatchWall: "bg-slate-300",
+		swatchDot: "bg-white"
+	}
+};
+function loadCustomPictureThemes() {
+	if (typeof window === "undefined") return [];
+	try {
+		const raw = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed.filter((item) => typeof item?.id === "string" && item.id.length > 0 && typeof item?.name === "string" && typeof item?.imageDataUrl === "string" && item.imageDataUrl.startsWith("data:image/")).map((item, idx) => ({
+			id: item.id,
+			name: (item.name || `Photo Theme ${idx + 1}`).trim().slice(0, 28),
+			imageDataUrl: item.imageDataUrl,
+			accent: item.accent && item.accent in CUSTOM_THEME_ACCENTS ? item.accent : "gold"
+		}));
+	} catch (e) {
+		return [];
+	}
+}
+function compressImageFileToDataUrl(file) {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onerror = () => reject(/* @__PURE__ */ new Error("Could not read selected picture."));
+		reader.onload = () => {
+			const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+			if (!rawDataUrl) {
+				reject(/* @__PURE__ */ new Error("Empty image file."));
+				return;
+			}
+			const img = new Image();
+			img.onload = () => {
+				try {
+					const maxDim = 1280;
+					let { width, height } = img;
+					if (width > maxDim || height > maxDim) {
+						const ratio = Math.min(maxDim / width, maxDim / height);
+						width = Math.max(1, Math.round(width * ratio));
+						height = Math.max(1, Math.round(height * ratio));
+					}
+					const canvas = document.createElement("canvas");
+					canvas.width = width;
+					canvas.height = height;
+					const ctx = canvas.getContext("2d");
+					if (!ctx) {
+						resolve(rawDataUrl);
+						return;
+					}
+					ctx.drawImage(img, 0, 0, width, height);
+					const compressed = canvas.toDataURL("image/jpeg", .78);
+					resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+				} catch (err) {
+					resolve(rawDataUrl);
+				}
+			};
+			img.onerror = () => reject(/* @__PURE__ */ new Error("Unsupported image format."));
+			img.src = rawDataUrl;
+		};
+		reader.readAsDataURL(file);
+	});
+}
 var THEME_STYLES = {
 	arcade: {
 		name: "Classic Arcade",
 		bg: "bg-black text-amber-300",
 		wall: "bg-blue-900 border-blue-700 shadow-blue-950",
-		dot: "bg-amber-200"
+		dot: "bg-amber-200",
+		swatchWall: "bg-blue-600",
+		swatchDot: "bg-amber-300"
 	},
 	neon: {
 		name: "Neon Cyber",
 		bg: "bg-slate-950 text-cyan-300",
 		wall: "bg-fuchsia-950 border-fuchsia-800 shadow-fuchsia-950",
-		dot: "bg-fuchsia-300"
+		dot: "bg-fuchsia-300",
+		swatchWall: "bg-fuchsia-600",
+		swatchDot: "bg-cyan-300"
 	},
 	retro: {
 		name: "Retro Matrix",
 		bg: "bg-zinc-950 text-emerald-300",
 		wall: "bg-emerald-950 border-emerald-800",
-		dot: "bg-yellow-300"
+		dot: "bg-yellow-300",
+		swatchWall: "bg-emerald-600",
+		swatchDot: "bg-yellow-300"
+	},
+	royal_gold: {
+		name: "Royal Gold",
+		bg: "bg-gradient-to-b from-stone-950 via-amber-950/45 to-stone-950 text-amber-200",
+		wall: "bg-amber-600 border-yellow-300 shadow-md shadow-amber-500/40",
+		dot: "bg-yellow-200 shadow-sm shadow-yellow-300",
+		floor: "bg-stone-950/90",
+		boardBg: "bg-amber-950/40 border border-amber-400/40",
+		swatchWall: "bg-amber-400",
+		swatchDot: "bg-yellow-200",
+		badge: "LUXE",
+		isSpecial: true
+	},
+	volcanic_lava: {
+		name: "Volcanic Lava",
+		bg: "bg-gradient-to-b from-stone-950 via-red-950/55 to-orange-950/40 text-orange-200",
+		wall: "bg-red-700 border-orange-500 shadow-md shadow-orange-600/40",
+		dot: "bg-amber-300",
+		floor: "bg-stone-950/85",
+		boardBg: "bg-red-950/40 border border-orange-500/40",
+		swatchWall: "bg-red-600",
+		swatchDot: "bg-orange-300",
+		badge: "MAGMA",
+		isSpecial: true
+	},
+	crystal_glacier: {
+		name: "Crystal Glacier",
+		bg: "bg-gradient-to-b from-slate-950 via-sky-950/55 to-cyan-950/40 text-sky-200",
+		wall: "bg-sky-700 border-cyan-300 shadow-md shadow-cyan-400/30",
+		dot: "bg-white shadow-sm shadow-cyan-200",
+		floor: "bg-slate-950/85",
+		boardBg: "bg-sky-950/40 border border-cyan-400/40",
+		swatchWall: "bg-sky-400",
+		swatchDot: "bg-white",
+		badge: "FROST",
+		isSpecial: true
+	},
+	galaxy_nebula: {
+		name: "Galaxy Nebula",
+		bg: "bg-gradient-to-b from-indigo-950 via-purple-950/75 to-black text-purple-200",
+		wall: "bg-violet-800 border-fuchsia-400 shadow-md shadow-purple-500/40",
+		dot: "bg-pink-200 shadow-sm shadow-pink-300",
+		floor: "bg-indigo-950/60",
+		boardBg: "bg-purple-950/40 border border-violet-400/40",
+		swatchWall: "bg-violet-500",
+		swatchDot: "bg-pink-200",
+		badge: "COSMIC",
+		isSpecial: true
+	},
+	sakura_blossom: {
+		name: "Sakura Blossom",
+		bg: "bg-gradient-to-b from-stone-950 via-rose-950/45 to-pink-950/35 text-rose-200",
+		wall: "bg-rose-800 border-pink-400 shadow-md shadow-pink-500/30",
+		dot: "bg-pink-200",
+		floor: "bg-stone-950/85",
+		boardBg: "bg-rose-950/35 border border-pink-400/40",
+		swatchWall: "bg-rose-400",
+		swatchDot: "bg-pink-200",
+		badge: "BLOOM",
+		isSpecial: true
+	},
+	toxic_biohazard: {
+		name: "Toxic Reactor",
+		bg: "bg-gradient-to-b from-zinc-950 via-lime-950/35 to-emerald-950/35 text-lime-300",
+		wall: "bg-lime-800 border-lime-400 shadow-md shadow-lime-500/40",
+		dot: "bg-lime-200 shadow-sm shadow-lime-400",
+		floor: "bg-zinc-950/90",
+		boardBg: "bg-lime-950/30 border border-lime-400/40",
+		swatchWall: "bg-lime-400",
+		swatchDot: "bg-lime-200",
+		badge: "ACID",
+		isSpecial: true
+	},
+	abyssal_ocean: {
+		name: "Abyssal Ocean",
+		bg: "bg-gradient-to-b from-slate-950 via-teal-950/55 to-blue-950/45 text-teal-200",
+		wall: "bg-teal-800 border-teal-400 shadow-md shadow-teal-500/30",
+		dot: "bg-cyan-200",
+		floor: "bg-slate-950/85",
+		boardBg: "bg-teal-950/35 border border-teal-400/40",
+		swatchWall: "bg-teal-500",
+		swatchDot: "bg-cyan-200",
+		badge: "DEEP",
+		isSpecial: true
+	},
+	blood_eclipse: {
+		name: "Blood Eclipse",
+		bg: "bg-gradient-to-b from-black via-red-950/45 to-black text-red-200",
+		wall: "bg-rose-950 border-red-500 shadow-md shadow-red-600/40",
+		dot: "bg-red-300",
+		floor: "bg-black/90",
+		boardBg: "bg-red-950/30 border border-red-500/40",
+		swatchWall: "bg-red-500",
+		swatchDot: "bg-rose-200",
+		badge: "ECLIPSE",
+		isSpecial: true
+	},
+	vapor_sunset: {
+		name: "Vapor Sunset",
+		bg: "bg-gradient-to-b from-purple-950 via-fuchsia-950/55 to-orange-950/35 text-fuchsia-200",
+		wall: "bg-fuchsia-700 border-amber-300 shadow-md shadow-fuchsia-500/40",
+		dot: "bg-amber-200",
+		floor: "bg-purple-950/60",
+		boardBg: "bg-fuchsia-950/40 border border-amber-300/40",
+		swatchWall: "bg-fuchsia-500",
+		swatchDot: "bg-amber-300",
+		badge: "SYNTH",
+		isSpecial: true
+	},
+	emerald_temple: {
+		name: "Emerald Temple",
+		bg: "bg-gradient-to-b from-stone-950 via-emerald-950/45 to-teal-950/35 text-emerald-200",
+		wall: "bg-emerald-800 border-amber-400 shadow-md shadow-emerald-500/30",
+		dot: "bg-amber-300",
+		floor: "bg-stone-950/85",
+		boardBg: "bg-emerald-950/35 border border-emerald-400/40",
+		swatchWall: "bg-emerald-500",
+		swatchDot: "bg-amber-300",
+		badge: "RELIC",
+		isSpecial: true
+	},
+	lightning_storm: {
+		name: "Lightning Storm",
+		bg: "bg-gradient-to-b from-slate-950 via-indigo-950/65 to-slate-950 text-indigo-200",
+		wall: "bg-indigo-700 border-yellow-300 shadow-md shadow-yellow-400/30",
+		dot: "bg-yellow-300 shadow-sm shadow-yellow-300",
+		floor: "bg-slate-950/90",
+		boardBg: "bg-indigo-950/40 border border-yellow-300/40",
+		swatchWall: "bg-indigo-500",
+		swatchDot: "bg-yellow-300",
+		badge: "VOLT",
+		isSpecial: true
+	},
+	candy_pop: {
+		name: "Candy Pop",
+		bg: "bg-gradient-to-b from-fuchsia-950 via-pink-950/55 to-sky-950/45 text-pink-200",
+		wall: "bg-pink-600 border-cyan-300 shadow-md shadow-pink-400/40",
+		dot: "bg-cyan-200",
+		floor: "bg-purple-950/60",
+		boardBg: "bg-pink-950/40 border border-pink-400/40",
+		swatchWall: "bg-pink-500",
+		swatchDot: "bg-cyan-300",
+		badge: "SUGAR",
+		isSpecial: true
+	},
+	cyber_prism: {
+		name: "Cyber Prism",
+		bg: "bg-gradient-to-br from-cyan-950 via-slate-950 to-fuchsia-950 text-cyan-200",
+		wall: "bg-cyan-700 border-fuchsia-400 shadow-md shadow-cyan-400/40",
+		dot: "bg-yellow-200",
+		floor: "bg-slate-950/85",
+		boardBg: "bg-cyan-950/35 border border-cyan-400/40",
+		swatchWall: "bg-cyan-400",
+		swatchDot: "bg-fuchsia-400",
+		badge: "PRISM",
+		isSpecial: true
+	},
+	desert_mirage: {
+		name: "Desert Mirage",
+		bg: "bg-gradient-to-b from-stone-950 via-orange-950/45 to-amber-950/35 text-amber-200",
+		wall: "bg-orange-800 border-amber-300 shadow-md shadow-orange-500/30",
+		dot: "bg-sky-200",
+		floor: "bg-stone-950/85",
+		boardBg: "bg-orange-950/35 border border-amber-400/40",
+		swatchWall: "bg-orange-500",
+		swatchDot: "bg-sky-200",
+		badge: "DUNE",
+		isSpecial: true
+	},
+	shadow_phantom: {
+		name: "Shadow Phantom",
+		bg: "bg-gradient-to-b from-neutral-950 via-zinc-900 to-black text-zinc-200",
+		wall: "bg-zinc-700 border-zinc-400 shadow-md shadow-white/20",
+		dot: "bg-white",
+		floor: "bg-black/90",
+		boardBg: "bg-zinc-900/70 border border-zinc-500/40",
+		swatchWall: "bg-zinc-400",
+		swatchDot: "bg-white",
+		badge: "GHOST",
+		isSpecial: true
+	},
+	aurora_borealis: {
+		name: "Aurora Borealis",
+		bg: "bg-gradient-to-br from-emerald-950 via-slate-950 to-violet-950 text-emerald-200",
+		wall: "bg-teal-700 border-emerald-300 shadow-md shadow-emerald-400/40",
+		dot: "bg-violet-200",
+		floor: "bg-slate-950/85",
+		boardBg: "bg-emerald-950/35 border border-teal-400/40",
+		swatchWall: "bg-emerald-400",
+		swatchDot: "bg-violet-300",
+		badge: "AURORA",
+		isSpecial: true
+	},
+	crimson_samurai: {
+		name: "Crimson Samurai",
+		bg: "bg-gradient-to-b from-stone-950 via-red-950/40 to-stone-950 text-rose-200",
+		wall: "bg-red-800 border-amber-400 shadow-md shadow-red-500/30",
+		dot: "bg-amber-200",
+		floor: "bg-stone-950/90",
+		boardBg: "bg-stone-900/90 border border-red-500/40",
+		swatchWall: "bg-red-600",
+		swatchDot: "bg-amber-300",
+		badge: "HONOR",
+		isSpecial: true
+	},
+	starlight_mint: {
+		name: "Starlight Mint",
+		bg: "bg-gradient-to-b from-slate-950 via-emerald-950/45 to-cyan-950/35 text-emerald-200",
+		wall: "bg-emerald-600 border-teal-200 shadow-md shadow-emerald-400/30",
+		dot: "bg-white",
+		floor: "bg-slate-950/85",
+		boardBg: "bg-emerald-950/30 border border-teal-300/40",
+		swatchWall: "bg-emerald-400",
+		swatchDot: "bg-teal-100",
+		badge: "MINT",
+		isSpecial: true
 	}
 };
 var BASE_PACMAN_MAP = [
@@ -14647,7 +15111,32 @@ function VirtualJoystick({ label, activeGame, onMove }) {
 	});
 }
 function App() {
-	const [theme, setTheme] = (0, import_react.useState)("arcade");
+	const [specialThemesMode, setSpecialThemesMode] = (0, import_react.useState)(() => {
+		try {
+			return typeof window !== "undefined" && localStorage.getItem("pac_special_themes_mode") === "true";
+		} catch (e) {
+			return false;
+		}
+	});
+	const [customPictureThemes, setCustomPictureThemes] = (0, import_react.useState)(() => loadCustomPictureThemes());
+	const [theme, setTheme] = (0, import_react.useState)(() => {
+		try {
+			if (typeof window !== "undefined") {
+				const saved = localStorage.getItem("pac_active_theme");
+				const specialEnabled = localStorage.getItem("pac_special_themes_mode") === "true";
+				if (saved) {
+					if (saved.startsWith("custom_")) {
+						const customId = saved.slice(7);
+						if (loadCustomPictureThemes().some((c) => c.id === customId)) return saved;
+					} else if (saved in THEME_STYLES) {
+						const builtIn = saved;
+						if (STANDARD_THEMES.includes(builtIn) || specialEnabled) return builtIn;
+					}
+				}
+			}
+		} catch (e) {}
+		return "arcade";
+	});
 	const [gameState, setGameState] = (0, import_react.useState)("menu");
 	const [map, setMap] = (0, import_react.useState)(BASE_PACMAN_MAP);
 	const [playerPos, setPlayerPos] = (0, import_react.useState)({
@@ -14686,9 +15175,12 @@ function App() {
 	const pacCoins = activePlayer.pacCoins;
 	const unlockedSkins = activePlayer.unlockedSkins;
 	const selectedSkin = activePlayer.selectedSkin;
+	const [displayNameDraft, setDisplayNameDraft] = (0, import_react.useState)(getDisplayName(activePlayer));
 	const [usernameDraft, setUsernameDraft] = (0, import_react.useState)(activePlayer.username);
+	const [newPlayerDisplayName, setNewPlayerDisplayName] = (0, import_react.useState)("");
 	const [newPlayerName, setNewPlayerName] = (0, import_react.useState)("@");
 	const [editingPlayerId, setEditingPlayerId] = (0, import_react.useState)(null);
+	const [editingPlayerDisplayName, setEditingPlayerDisplayName] = (0, import_react.useState)("");
 	const [editingPlayerName, setEditingPlayerName] = (0, import_react.useState)("@");
 	const [lobbyEditingName, setLobbyEditingName] = (0, import_react.useState)(false);
 	const [shopSearch, setShopSearch] = (0, import_react.useState)("");
@@ -14699,9 +15191,18 @@ function App() {
 	const [adminPassError, setAdminPassError] = (0, import_react.useState)(null);
 	const [adminTargetPlayerId, setAdminTargetPlayerId] = (0, import_react.useState)(activePlayer.id);
 	const [adminCoinAmount, setAdminCoinAmount] = (0, import_react.useState)("1000");
+	const [customThemeNameInput, setCustomThemeNameInput] = (0, import_react.useState)("");
+	const [customThemeAccentInput, setCustomThemeAccentInput] = (0, import_react.useState)("gold");
+	const [uploadingCustomTheme, setUploadingCustomTheme] = (0, import_react.useState)(false);
+	const customThemeFileInputRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
+		setDisplayNameDraft(getDisplayName(activePlayer));
 		setUsernameDraft(activePlayer.username);
-	}, [activePlayer.id, activePlayer.username]);
+	}, [
+		activePlayer.id,
+		activePlayer.displayName,
+		activePlayer.username
+	]);
 	(0, import_react.useEffect)(() => {
 		if (!players.some((p) => p.id === adminTargetPlayerId)) setAdminTargetPlayerId(activePlayer.id);
 	}, [
@@ -14715,6 +15216,25 @@ function App() {
 			localStorage.setItem(STORAGE_ACTIVE_PLAYER_KEY, activePlayerId);
 		} catch (e) {}
 	}, [players, activePlayerId]);
+	(0, import_react.useEffect)(() => {
+		try {
+			localStorage.setItem("pac_special_themes_mode", specialThemesMode ? "true" : "false");
+			localStorage.setItem("pac_active_theme", theme);
+		} catch (e) {}
+	}, [specialThemesMode, theme]);
+	(0, import_react.useEffect)(() => {
+		try {
+			localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(customPictureThemes));
+		} catch (e) {
+			showNotification("Device storage full — try removing an old uploaded theme.");
+		}
+	}, [customPictureThemes]);
+	const customThemeIds = customPictureThemes.map((ct) => `custom_${ct.id}`);
+	const availableThemes = [
+		...STANDARD_THEMES,
+		...specialThemesMode ? SPECIAL_THEMES : [],
+		...customThemeIds
+	];
 	const showNotification = (msg) => {
 		setNotification(msg);
 		if (notificationTimerRef.current !== null) window.clearTimeout(notificationTimerRef.current);
@@ -14770,6 +15290,83 @@ function App() {
 		soundManager.playKey();
 		showNotification(`Updated username badges for ${target.username}!`);
 	};
+	const getThemeStyleConfig = (t) => {
+		if (t.startsWith("custom_")) {
+			const id = t.slice(7);
+			const custom = customPictureThemes.find((ct) => ct.id === id);
+			if (custom) {
+				const acc = CUSTOM_THEME_ACCENTS[custom.accent] || CUSTOM_THEME_ACCENTS.gold;
+				return {
+					name: custom.name,
+					bg: `bg-stone-950 ${acc.text}`,
+					wall: acc.wall,
+					dot: acc.dot,
+					floor: "bg-black/45",
+					boardBg: "bg-black/65 backdrop-blur-sm border border-white/20",
+					swatchWall: acc.swatchWall,
+					swatchDot: acc.swatchDot,
+					badge: "PHOTO",
+					isSpecial: true
+				};
+			}
+		}
+		if (t in THEME_STYLES) return THEME_STYLES[t];
+		return THEME_STYLES.arcade;
+	};
+	const toggleSpecialThemesMode = (nextEnabled) => {
+		if (!adminUnlocked) return;
+		const targetState = typeof nextEnabled === "boolean" ? nextEnabled : !specialThemesMode;
+		setSpecialThemesMode(targetState);
+		if (!targetState && !theme.startsWith("custom_") && SPECIAL_THEMES.includes(theme)) setTheme("arcade");
+		soundManager.playBuy();
+		showNotification(targetState ? `Special Themes Mode ON! ${SPECIAL_THEMES.length} special themes unlocked!` : "Special Themes Mode OFF — switched back to standard themes.");
+	};
+	const activateAdminSpecialTheme = (selected) => {
+		if (!adminUnlocked) return;
+		setSpecialThemesMode(true);
+		setTheme(selected);
+		soundManager.playBuy();
+		showNotification(`Equipped Special Theme: ${getThemeStyleConfig(selected).name}!`);
+	};
+	const handleUploadCustomTheme = async (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file || !adminUnlocked) return;
+		if (!file.type.startsWith("image/")) {
+			showNotification("Please select an image file from your device.");
+			return;
+		}
+		setUploadingCustomTheme(true);
+		try {
+			const imageDataUrl = await compressImageFileToDataUrl(file);
+			const baseFileName = file.name.replace(/\.[^/.]+$/, "").trim();
+			const finalName = (customThemeNameInput.trim() || baseFileName || `Photo Theme ${customPictureThemes.length + 1}`).slice(0, 28);
+			const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+			const created = {
+				id,
+				name: finalName,
+				imageDataUrl,
+				accent: customThemeAccentInput
+			};
+			setCustomPictureThemes((prev) => [created, ...prev].slice(0, 12));
+			setTheme(`custom_${id}`);
+			setCustomThemeNameInput("");
+			soundManager.playBuy();
+			showNotification(`Uploaded & equipped "${finalName}"!`);
+		} catch (err) {
+			showNotification("Could not load that picture. Please try another image.");
+		} finally {
+			setUploadingCustomTheme(false);
+		}
+	};
+	const deleteCustomTheme = (id) => {
+		if (!adminUnlocked) return;
+		const target = customPictureThemes.find((ct) => ct.id === id);
+		setCustomPictureThemes((prev) => prev.filter((ct) => ct.id !== id));
+		if (theme === `custom_${id}`) setTheme("arcade");
+		soundManager.playKey();
+		showNotification(`Removed theme "${target?.name || "Picture Theme"}"`);
+	};
 	const recordWinStats = (finalScore) => {
 		const targetId = activePlayerIdRef.current;
 		setPlayers((prev) => prev.map((p) => p.id === targetId ? {
@@ -14822,27 +15419,38 @@ function App() {
 		}
 		setter(`@${raw.slice(1).replace(/^@+/, "")}`);
 	};
-	const renamePlayer = (playerId, rawName) => {
-		const cleanBody = rawName.trim().replace(/^@+/, "").trim();
+	const renamePlayer = (playerId, rawDisplayName, rawUsername) => {
+		const cleanDisplay = rawDisplayName.trim().slice(0, 24);
+		const cleanBody = rawUsername.trim().replace(/^@+/, "").trim();
+		if (!cleanDisplay) {
+			showNotification("Please enter a display name.");
+			return false;
+		}
 		if (!cleanBody) {
-			showNotification("Please enter a player name.");
+			showNotification("Please enter a username.");
 			return false;
 		}
 		const formatted = formatUsername(cleanBody);
 		setPlayers((prev) => prev.map((p) => p.id === playerId ? {
 			...p,
+			displayName: cleanDisplay,
 			username: formatted
 		} : p));
 		soundManager.playKey();
-		showNotification(`Username changed to "${formatted}"`);
+		showNotification(`Saved "${cleanDisplay}" (${formatted})`);
 		return true;
 	};
-	const createPlayer = (rawName) => {
-		const finalName = formatUsername(rawName.trim().replace(/^@+/, "").trim() || `Player ${players.length + 1}`);
+	const createPlayer = (rawDisplayName, rawUsername) => {
+		const cleanDisplay = rawDisplayName.trim().slice(0, 24);
+		const cleanBody = rawUsername.trim().replace(/^@+/, "").trim();
+		const fallbackLabel = `Player ${players.length + 1}`;
+		const finalDisplay = cleanDisplay || cleanBody || fallbackLabel;
+		const finalName = formatUsername(cleanBody || finalDisplay);
 		const newId = `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 		const created = {
 			id: newId,
 			username: finalName,
+			displayName: finalDisplay,
 			pacCoins: 2222,
 			unlockedSkins: ["skin_0"],
 			selectedSkin: "skin_0",
@@ -14851,11 +15459,12 @@ function App() {
 		};
 		setPlayers((prev) => [...prev, created]);
 		setActivePlayerId(newId);
+		setNewPlayerDisplayName("");
 		setNewPlayerName("@");
 		setShopPage(1);
 		setLobbyEditingName(false);
 		soundManager.playBuy();
-		showNotification(`Created & switched to ${finalName}!`);
+		showNotification(`Created & switched to ${finalDisplay} (${finalName})!`);
 	};
 	const deletePlayer = (playerId) => {
 		if (players.length <= 1) {
@@ -15009,22 +15618,16 @@ function App() {
 		},
 		onShoulderLeft: () => {
 			if (gameState === "menu") {
-				const themes = [
-					"arcade",
-					"neon",
-					"retro"
-				];
-				setTheme((prev) => themes[(themes.indexOf(prev) - 1 + themes.length) % themes.length]);
+				const themes = availableThemes;
+				const idx = themes.indexOf(theme);
+				setTheme(themes[(idx - 1 + themes.length) % themes.length]);
 			} else if (gameState === "shop") setShopPage((p) => Math.max(1, p - 1));
 		},
 		onShoulderRight: () => {
 			if (gameState === "menu") {
-				const themes = [
-					"arcade",
-					"neon",
-					"retro"
-				];
-				setTheme((prev) => themes[(themes.indexOf(prev) + 1) % themes.length]);
+				const themes = availableThemes;
+				const idx = themes.indexOf(theme);
+				setTheme(themes[(idx + 1) % themes.length]);
 			} else if (gameState === "shop") {
 				const query = shopSearch.trim().toLowerCase();
 				const filteredCount = SKINS.filter((skin) => {
@@ -15045,11 +15648,17 @@ function App() {
 		}
 	});
 	const swipeStartRef = (0, import_react.useRef)(null);
-	const style = THEME_STYLES[theme];
+	const activeCustomTheme = theme.startsWith("custom_") ? customPictureThemes.find((ct) => `custom_${ct.id}` === theme) || null : null;
+	const style = getThemeStyleConfig(theme);
 	const activeSkinObj = SKINS.find((s) => s.id === selectedSkin) || SKINS[0];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`,
+		className: `min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden`,
 		children: [
+			activeCustomTheme && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+				src: activeCustomTheme.imageDataUrl,
+				alt: activeCustomTheme.name,
+				className: "fixed inset-0 w-full h-full object-cover pointer-events-none z-0"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "fixed inset-0 bg-black/50 pointer-events-none z-0" })] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(OfflineIndicator, {}),
 			notification && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-amber-400 text-stone-950 px-5 py-2.5 rounded-xl shadow-2xl font-bold flex items-center gap-2 animate-bounce",
@@ -15152,7 +15761,7 @@ function App() {
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-				className: `flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== "playing" ? "pb-20 md:pb-4" : ""}`,
+				className: `relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== "playing" ? "pb-20 md:pb-4" : ""}`,
 				children: [
 					gameState === "menu" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6",
@@ -15181,52 +15790,57 @@ function App() {
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: "text-[11px] font-semibold uppercase tracking-wider text-stone-400",
 											children: "Active Player"
-										}), !lobbyEditingName ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										}), !lobbyEditingName ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: "flex items-center gap-2 mt-0.5 min-w-0",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "font-bold text-base text-stone-100 min-w-0",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, { player: activePlayer })
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												onClick: () => {
-													setUsernameDraft(activePlayer.username);
-													setLobbyEditingName(true);
-												},
-												className: "p-1 rounded-lg text-stone-400 hover:text-yellow-400 hover:bg-stone-800 transition-colors",
-												title: "Rename player",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3.5 h-3.5" })
-											})]
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+													player: activePlayer,
+													showHandle: true
+												})
+											})
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 											onSubmit: (e) => {
 												e.preventDefault();
-												if (renamePlayer(activePlayer.id, usernameDraft)) setLobbyEditingName(false);
+												if (renamePlayer(activePlayer.id, displayNameDraft, usernameDraft)) setLobbyEditingName(false);
 											},
-											className: "flex items-center gap-2 mt-1.5",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											className: "space-y-2 mt-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap items-center gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: displayNameDraft,
+													maxLength: 24,
+													autoFocus: true,
+													onChange: (e) => setDisplayNameDraft(e.target.value),
+													placeholder: "Display name (no @ needed)",
+													className: "w-full max-w-[190px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 													type: "text",
 													value: usernameDraft,
 													maxLength: 25,
-													autoFocus: true,
 													onKeyDown: (e) => handleUsernameInputKeyDown(e, setUsernameDraft),
 													onChange: (e) => handleUsernameInputChange(e, setUsernameDraft),
 													placeholder: "Enter @username",
-													className: "w-full max-w-[200px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-sm text-stone-100 focus:outline-none focus:border-yellow-400"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													className: "w-full max-w-[170px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "submit",
 													className: "px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-stone-950 text-xs font-bold shrink-0",
 													children: "Save"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: () => {
+														setDisplayNameDraft(getDisplayName(activePlayer));
 														setUsernameDraft(activePlayer.username);
 														setLobbyEditingName(false);
 													},
 													className: "px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold shrink-0",
 													children: "Cancel"
-												})
-											]
+												})]
+											})]
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										onClick: () => setGameState("players"),
@@ -15237,16 +15851,42 @@ function App() {
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "space-y-3 text-left",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-									className: "text-xs font-semibold uppercase tracking-wider text-stone-400",
-									children: "Select Arcade Theme"
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "text-xs font-semibold uppercase tracking-wider text-stone-400",
+										children: "Select Arcade Theme"
+									}), (specialThemesMode || customPictureThemes.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: specialThemesMode ? `Special Mode (${availableThemes.length})` : `${availableThemes.length} Themes` })]
+									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "grid grid-cols-3 gap-2",
-									children: Object.keys(THEME_STYLES).map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										onClick: () => setTheme(t),
-										className: `p-3 rounded-xl border text-xs font-semibold transition-all ${theme === t ? "border-yellow-400 bg-yellow-400/10 text-yellow-300" : "border-stone-800 bg-stone-950 text-stone-400"}`,
-										children: THEME_STYLES[t].name
-									}, t))
+									className: `grid grid-cols-3 gap-2 ${availableThemes.length > 3 ? "max-h-48 overflow-y-auto pr-1" : ""}`,
+									children: availableThemes.map((t) => {
+										const cfg = getThemeStyleConfig(t);
+										const customPic = t.startsWith("custom_") ? customPictureThemes.find((ct) => `custom_${ct.id}` === t) || null : null;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											onClick: () => setTheme(t),
+											className: `p-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-start gap-1.5 text-left ${theme === t ? "border-yellow-400 bg-yellow-400/10 text-yellow-300" : "border-stone-800 bg-stone-950 text-stone-400 hover:border-stone-700"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between w-full gap-1",
+												children: [customPic ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: customPic.imageDataUrl,
+													alt: "",
+													className: "w-5 h-3.5 rounded object-cover border border-white/20"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "inline-flex items-center gap-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-2.5 h-2.5 rounded-full ${cfg.swatchWall}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-2 h-2 rounded-full ${cfg.swatchDot}` })]
+												}), cfg.badge && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[9px] font-black px-1 py-0.5 rounded bg-stone-800 text-amber-300",
+													children: cfg.badge
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate w-full",
+												children: cfg.name
+											})]
+										}, t);
+									})
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -15282,10 +15922,10 @@ function App() {
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-6 h-6 text-yellow-400" })
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 										className: "text-2xl font-black",
-										children: "Players & Username"
+										children: "Players & Display Name"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "text-xs text-stone-400",
-										children: "Switch between player profiles, rename your username, or add a new player."
+										children: "Switch between player profiles, set your Display Name (no @ needed) & @username, or add a new player."
 									})] })]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									onClick: () => setGameState("menu"),
@@ -15309,10 +15949,13 @@ function App() {
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "text-lg font-extrabold text-stone-100",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, { player: activePlayer })
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
+													player: activePlayer,
+													showHandle: true
+												})
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "text-xs text-stone-400 flex items-center gap-3 mt-0.5 tabular-nums",
+												className: "text-xs text-stone-400 flex items-center gap-3 mt-1 tabular-nums",
 												children: [
 													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [activePlayer.pacCoins.toLocaleString(), " PAC"] }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "·" }),
@@ -15331,24 +15974,46 @@ function App() {
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 									onSubmit: (e) => {
 										e.preventDefault();
-										renamePlayer(activePlayer.id, usernameDraft);
+										renamePlayer(activePlayer.id, displayNameDraft, usernameDraft);
 									},
-									className: "flex flex-col sm:flex-row gap-2.5",
+									className: "space-y-3",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative flex-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-											type: "text",
-											value: usernameDraft,
-											maxLength: 25,
-											onKeyDown: (e) => handleUsernameInputKeyDown(e, setUsernameDraft),
-											onChange: (e) => handleUsernameInputChange(e, setUsernameDraft),
-											placeholder: "Enter your @username...",
-											className: "w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+										className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "space-y-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: "text-[11px] font-semibold uppercase tracking-wider text-stone-400 block",
+												children: "Display Name (no @ needed)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: displayNameDraft,
+												maxLength: 24,
+												onChange: (e) => setDisplayNameDraft(e.target.value),
+												placeholder: "Enter display name...",
+												className: "w-full bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "space-y-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: "text-[11px] font-semibold uppercase tracking-wider text-stone-400 block",
+												children: "Username (@ required)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "relative",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: usernameDraft,
+													maxLength: 25,
+													onKeyDown: (e) => handleUsernameInputKeyDown(e, setUsernameDraft),
+													onChange: (e) => handleUsernameInputChange(e, setUsernameDraft),
+													placeholder: "Enter your @username...",
+													className: "w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+												})]
+											})]
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "submit",
 										className: "px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm whitespace-nowrap shrink-0",
-										children: "Save Username"
+										children: "Save Profile Names"
 									})]
 								})]
 							}),
@@ -15384,27 +16049,38 @@ function App() {
 														children: [isEditingThis ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 															onSubmit: (e) => {
 																e.preventDefault();
-																if (renamePlayer(player.id, editingPlayerName)) setEditingPlayerId(null);
+																if (renamePlayer(player.id, editingPlayerDisplayName, editingPlayerName)) setEditingPlayerId(null);
 															},
-															className: "flex items-center gap-1.5",
+															className: "space-y-1.5",
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 																type: "text",
-																value: editingPlayerName,
-																maxLength: 25,
+																value: editingPlayerDisplayName,
+																maxLength: 24,
 																autoFocus: true,
-																onKeyDown: (e) => handleUsernameInputKeyDown(e, setEditingPlayerName),
-																onChange: (e) => handleUsernameInputChange(e, setEditingPlayerName),
-																className: "w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
-															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-																type: "submit",
-																className: "px-2 py-1 bg-yellow-400 text-stone-950 rounded-lg text-[11px] font-bold",
-																children: "Save"
+																onChange: (e) => setEditingPlayerDisplayName(e.target.value),
+																placeholder: "Display name",
+																className: "w-32 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400 block"
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "flex items-center gap-1.5",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																	type: "text",
+																	value: editingPlayerName,
+																	maxLength: 25,
+																	onKeyDown: (e) => handleUsernameInputKeyDown(e, setEditingPlayerName),
+																	onChange: (e) => handleUsernameInputChange(e, setEditingPlayerName),
+																	className: "w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																	type: "submit",
+																	className: "px-2 py-1 bg-yellow-400 text-stone-950 rounded-lg text-[11px] font-bold",
+																	children: "Save"
+																})]
 															})]
 														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 															className: "font-bold text-sm text-stone-100",
 															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
 																player,
-																compact: true
+																compact: true,
+																showHandle: true
 															})
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 															className: "text-[11px] text-stone-400 mt-0.5 tabular-nums truncate",
@@ -15420,10 +16096,11 @@ function App() {
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														onClick: () => {
 															setEditingPlayerId(player.id);
+															setEditingPlayerDisplayName(getDisplayName(player));
 															setEditingPlayerName(formatUsername(player.username));
 														},
 														className: "p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 transition-colors",
-														title: "Rename player",
+														title: "Edit display name & username",
 														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3.5 h-3.5" })
 													}), players.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														onClick: () => deletePlayer(player.id),
@@ -15436,7 +16113,7 @@ function App() {
 												onClick: () => switchPlayer(player.id),
 												disabled: isCurrent,
 												className: `w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${isCurrent ? "bg-yellow-400 text-stone-950 cursor-default" : "bg-stone-800 hover:bg-stone-700 text-stone-200"}`,
-												children: isCurrent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Active Player" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Switch to ", formatUsername(player.username)] })
+												children: isCurrent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Active Player" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Switch to ", getDisplayName(player)] })
 											})]
 										}, player.id);
 									})
@@ -15445,7 +16122,7 @@ function App() {
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 								onSubmit: (e) => {
 									e.preventDefault();
-									createPlayer(newPlayerName);
+									createPlayer(newPlayerDisplayName, newPlayerName);
 								},
 								className: "pt-4 border-t border-stone-800 space-y-2.5",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -15453,19 +16130,30 @@ function App() {
 									children: "Add New Player"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex flex-col sm:flex-row gap-2.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-										type: "text",
-										value: newPlayerName,
-										maxLength: 25,
-										onKeyDown: (e) => handleUsernameInputKeyDown(e, setNewPlayerName),
-										onChange: (e) => handleUsernameInputChange(e, setNewPlayerName),
-										placeholder: `New player name (e.g. @Player ${players.length + 1})`,
-										className: "flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "submit",
-										className: "px-5 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-100 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4 text-yellow-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Create Player" })]
-									})]
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "text",
+											value: newPlayerDisplayName,
+											maxLength: 24,
+											onChange: (e) => setNewPlayerDisplayName(e.target.value),
+											placeholder: `Display name (no @ needed, e.g. Player ${players.length + 1})`,
+											className: "flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "text",
+											value: newPlayerName,
+											maxLength: 25,
+											onKeyDown: (e) => handleUsernameInputKeyDown(e, setNewPlayerName),
+											onChange: (e) => handleUsernameInputChange(e, setNewPlayerName),
+											placeholder: `@username (e.g. @Player ${players.length + 1})`,
+											className: "sm:w-52 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "submit",
+											className: "px-5 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-100 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4 text-yellow-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Create Player" })]
+										})
+									]
 								})]
 							})
 						]
@@ -15694,7 +16382,7 @@ function App() {
 									else movePlayerRef.current(0, dy > 0 ? 1 : -1);
 								},
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "bg-black p-2 rounded-2xl relative",
+									className: `${style.boardBg || "bg-black"} p-2 rounded-2xl relative`,
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "relative",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -15705,7 +16393,7 @@ function App() {
 												const isDot = cell === 0;
 												const isKey = cell === 4;
 												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: `w-4 h-4 sm:w-6 sm:h-6 rounded-sm flex items-center justify-center relative ${cell === 1 ? style.wall : "bg-stone-950/80"}`,
+													className: `w-4 h-4 sm:w-6 sm:h-6 rounded-sm flex items-center justify-center relative ${cell === 1 ? style.wall : style.floor || "bg-stone-950/80"}`,
 													children: [
 														isDot && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full ${style.dot}` }),
 														isKey && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Key, { className: "w-3.5 h-3.5 text-amber-400 animate-bounce z-10" }),
@@ -15900,7 +16588,8 @@ function App() {
 														className: "text-stone-100 inline-flex items-center",
 														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
 															player: targetPlayer,
-															compact: true
+															compact: true,
+															showHandle: true
 														})
 													})]
 												})]
@@ -15919,7 +16608,8 @@ function App() {
 													className: "text-xs font-bold text-stone-100",
 													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlayerNameWithBadges, {
 														player: targetPlayer,
-														compact: true
+														compact: true,
+														showHandle: true
 													})
 												})]
 											}),
@@ -15968,6 +16658,177 @@ function App() {
 													className: "px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-400 text-xs font-semibold",
 													children: "Clear Badges"
 												})]
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap items-center justify-between gap-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "w-4 h-4 text-fuchsia-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-xs font-semibold uppercase tracking-wider text-stone-300",
+														children: [
+															"Special Themes Mode (",
+															SPECIAL_THEMES.length,
+															" Extra Themes)"
+														]
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => toggleSpecialThemesMode(),
+													className: `px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-colors flex items-center gap-1.5 ${specialThemesMode ? "border-fuchsia-400 bg-fuchsia-400/20 text-fuchsia-200" : "border-stone-700 bg-stone-900 text-stone-400 hover:border-stone-600"}`,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: specialThemesMode ? "MODE: ON" : "MODE: OFF" })]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+													"Active Theme:",
+													" ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+														className: "text-stone-100",
+														children: style.name
+													})
+												] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => {
+														const others = SPECIAL_THEMES.filter((t) => t !== theme);
+														const pool = others.length > 0 ? others : SPECIAL_THEMES;
+														const pick = pool[Math.floor(Math.random() * pool.length)];
+														activateAdminSpecialTheme(pick);
+													},
+													className: "px-3 py-1.5 rounded-lg bg-gradient-to-r from-fuchsia-500 to-amber-500 hover:from-fuchsia-400 hover:to-amber-400 text-stone-950 font-extrabold text-xs",
+													children: "Random Special Theme"
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1",
+												children: SPECIAL_THEMES.map((t) => {
+													const cfg = THEME_STYLES[t];
+													const isEquipped = theme === t;
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: () => activateAdminSpecialTheme(t),
+														className: `p-2.5 rounded-xl border text-left transition-all space-y-1.5 ${isEquipped ? "border-yellow-400 bg-yellow-400/15 text-yellow-200" : "border-stone-800 bg-stone-900/90 text-stone-300 hover:border-stone-600"}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex items-center justify-between gap-1",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+																className: "inline-flex items-center gap-1",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-3 h-3 rounded-full ${cfg.swatchWall}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-2.5 h-2.5 rounded-full ${cfg.swatchDot}` })]
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																className: "text-[9px] font-black px-1.5 py-0.5 rounded bg-stone-800 text-amber-300",
+																children: isEquipped ? "ACTIVE" : cfg.badge
+															})]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-xs font-bold truncate",
+															children: cfg.name
+														})]
+													}, t);
+												})
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap items-center justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image$1, { className: "w-4 h-4 text-cyan-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-xs font-semibold uppercase tracking-wider text-stone-300",
+														children: "Upload Picture Theme (From Device)"
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "text-[11px] font-bold text-stone-400",
+													children: [customPictureThemes.length, "/12 Saved"]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: customThemeNameInput,
+													maxLength: 28,
+													onChange: (e) => setCustomThemeNameInput(e.target.value),
+													placeholder: "Theme name (optional)",
+													className: "w-full bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-stone-100 placeholder-stone-500 focus:outline-none focus:border-cyan-400"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "flex items-center gap-1.5 flex-wrap",
+													children: Object.keys(CUSTOM_THEME_ACCENTS).map((accKey) => {
+														const acc = CUSTOM_THEME_ACCENTS[accKey];
+														const isSelected = customThemeAccentInput === accKey;
+														return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => setCustomThemeAccentInput(accKey),
+															title: `Wall & Dot color: ${acc.label}`,
+															className: `px-2 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-colors ${isSelected ? "border-cyan-400 bg-cyan-400/15 text-cyan-200" : "border-stone-800 bg-stone-900 text-stone-400 hover:border-stone-700"}`,
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-2.5 h-2.5 rounded-full ${acc.swatchWall}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: acc.label })]
+														}, accKey);
+													})
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												ref: customThemeFileInputRef,
+												type: "file",
+												accept: "image/*",
+												onChange: handleUploadCustomTheme,
+												className: "hidden"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												disabled: uploadingCustomTheme,
+												onClick: () => customThemeFileInputRef.current?.click(),
+												className: "w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 hover:to-sky-400 disabled:opacity-60 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-2 transition-all",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: uploadingCustomTheme ? "Loading Picture..." : "Choose Picture from Device" })]
+											}),
+											customPictureThemes.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 max-h-60 overflow-y-auto pr-1",
+												children: customPictureThemes.map((ct) => {
+													const themeKey = `custom_${ct.id}`;
+													const isEquipped = theme === themeKey;
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: `rounded-xl border overflow-hidden flex flex-col transition-all ${isEquipped ? "border-yellow-400 bg-yellow-400/15" : "border-stone-800 bg-stone-900/90"}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => {
+																setTheme(themeKey);
+																soundManager.playBuy();
+																showNotification(`Equipped "${ct.name}"!`);
+															},
+															className: "text-left flex-1 flex flex-col",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "relative w-full h-16 bg-stone-950",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																	src: ct.imageDataUrl,
+																	alt: ct.name,
+																	className: "w-full h-full object-cover"
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-black text-amber-300",
+																	children: isEquipped ? "ACTIVE" : "PHOTO"
+																})]
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "px-2.5 py-1.5 text-xs font-bold text-stone-100 truncate w-full",
+																children: ct.name
+															})]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "px-2.5 pb-2 flex items-center justify-between gap-2",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																className: "text-[10px] text-stone-400",
+																children: CUSTOM_THEME_ACCENTS[ct.accent]?.label || "Gold"
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																type: "button",
+																onClick: () => deleteCustomTheme(ct.id),
+																className: "p-1 rounded-md text-stone-400 hover:text-red-400 hover:bg-red-500/15 transition-colors",
+																title: "Delete picture theme",
+																children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+															})]
+														})]
+													}, ct.id);
+												})
 											})
 										]
 									}),
@@ -16043,7 +16904,7 @@ function App() {
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", {
-				className: "hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60",
+				className: "relative z-10 hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60",
 				children: "PACMAZZE · Android & Web Arcade"
 			}),
 			gameState !== "playing" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {

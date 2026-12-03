@@ -8,7 +8,8 @@ import {
   Compass, Trophy, Volume2, VolumeX, Sparkles, Key, 
   Play, Coins, ShoppingBag, Check, Lock,
   Search, ChevronLeft, ChevronRight, RotateCcw,
-  Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck, BadgeCheck
+  Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck, BadgeCheck, Palette,
+  Upload, Image as ImageIcon
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
@@ -105,7 +106,36 @@ interface Position {
   y: number;
 }
 
-type Theme = 'arcade' | 'neon' | 'retro';
+type StandardTheme = 'arcade' | 'neon' | 'retro';
+type SpecialTheme =
+  | 'royal_gold'
+  | 'volcanic_lava'
+  | 'crystal_glacier'
+  | 'galaxy_nebula'
+  | 'sakura_blossom'
+  | 'toxic_biohazard'
+  | 'abyssal_ocean'
+  | 'blood_eclipse'
+  | 'vapor_sunset'
+  | 'emerald_temple'
+  | 'lightning_storm'
+  | 'candy_pop'
+  | 'cyber_prism'
+  | 'desert_mirage'
+  | 'shadow_phantom'
+  | 'aurora_borealis'
+  | 'crimson_samurai'
+  | 'starlight_mint';
+type BuiltInTheme = StandardTheme | SpecialTheme;
+type CustomThemeAccent = 'gold' | 'cyan' | 'fuchsia' | 'emerald' | 'crimson' | 'frost';
+type Theme = BuiltInTheme | `custom_${string}`;
+
+interface CustomPictureTheme {
+  id: string;
+  name: string;
+  imageDataUrl: string;
+  accent: CustomThemeAccent;
+}
 
 type SkinCategory = 'creatures' | 'scifi' | 'food' | 'fantasy' | 'nature';
 type SkinRarity = 'Common' | 'Rare' | 'Epic' | 'Mythic';
@@ -123,6 +153,7 @@ interface Skin {
 interface PlayerProfile {
   id: string;
   username: string;
+  displayName?: string;
   pacCoins: number;
   unlockedSkins: string[];
   selectedSkin: string;
@@ -139,31 +170,49 @@ function formatUsername(rawName: string, fallback = 'Player 1'): string {
   return `@${base}`;
 }
 
+function getDisplayName(player: Pick<PlayerProfile, 'displayName' | 'username'>): string {
+  const cleanDisplay = typeof player.displayName === 'string' ? player.displayName.trim() : '';
+  if (cleanDisplay) return cleanDisplay;
+  return formatUsername(player.username).replace(/^@+/, '') || 'Player 1';
+}
+
 function PlayerNameWithBadges({
   player,
   compact = false,
+  showHandle = false,
 }: {
-  player: Pick<PlayerProfile, 'username' | 'hasCheckmark' | 'hasAdminSign'>;
+  player: Pick<PlayerProfile, 'displayName' | 'username' | 'hasCheckmark' | 'hasAdminSign'>;
   compact?: boolean;
+  showHandle?: boolean;
 }) {
+  const display = getDisplayName(player);
+  const handle = formatUsername(player.username);
+
   return (
-    <span className="inline-flex items-center gap-1.5 min-w-0">
-      <span className="truncate">{formatUsername(player.username)}</span>
-      {player.hasCheckmark && (
-        <BadgeCheck
-          className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-sky-400 shrink-0`}
-          aria-label="Verified"
-        />
-      )}
-      {player.hasAdminSign && (
-        <span
-          className={`inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400 to-red-500 text-stone-950 font-black uppercase tracking-wider shrink-0 ${
-            compact ? 'px-1 py-0.5 text-[9px] leading-none' : 'px-1.5 py-0.5 text-[10px] leading-none'
-          }`}
-          aria-label="Admin"
-        >
-          <Shield className={compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
-          <span>ADMIN</span>
+    <span className="inline-flex flex-col min-w-0">
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        <span className="truncate">{display}</span>
+        {player.hasCheckmark && (
+          <BadgeCheck
+            className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-sky-400 shrink-0`}
+            aria-label="Verified"
+          />
+        )}
+        {player.hasAdminSign && (
+          <span
+            className={`inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400 to-red-500 text-stone-950 font-black uppercase tracking-wider shrink-0 ${
+              compact ? 'px-1 py-0.5 text-[9px] leading-none' : 'px-1.5 py-0.5 text-[10px] leading-none'
+            }`}
+            aria-label="Admin"
+          >
+            <Shield className={compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
+            <span>ADMIN</span>
+          </span>
+        )}
+      </span>
+      {showHandle && (
+        <span className="text-[11px] font-medium text-stone-400 truncate leading-tight">
+          {handle}
         </span>
       )}
     </span>
@@ -180,6 +229,7 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
         {
           id: 'player_1',
           username: '@Player 1',
+          displayName: 'Player 1',
           pacCoins: 2222,
           unlockedSkins: ['skin_0'],
           selectedSkin: 'skin_0',
@@ -200,20 +250,29 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
     if (savedPlayersRaw) {
       const parsed = JSON.parse(savedPlayersRaw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const sanitized: PlayerProfile[] = parsed.map((p: Partial<PlayerProfile>, idx: number) => ({
-          id: typeof p.id === 'string' && p.id ? p.id : `player_${idx + 1}`,
-          username:
+        const sanitized: PlayerProfile[] = parsed.map((p: Partial<PlayerProfile>, idx: number) => {
+          const username =
             typeof p.username === 'string' && p.username.trim()
               ? formatUsername(p.username, `Player ${idx + 1}`)
-              : `@Player ${idx + 1}`,
-          pacCoins: typeof p.pacCoins === 'number' && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
-          unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ['skin_0'],
-          selectedSkin: typeof p.selectedSkin === 'string' && p.selectedSkin ? p.selectedSkin : 'skin_0',
-          highScore: typeof p.highScore === 'number' && !isNaN(p.highScore) ? p.highScore : 0,
-          wins: typeof p.wins === 'number' && !isNaN(p.wins) ? p.wins : 0,
-          hasCheckmark: Boolean(p.hasCheckmark),
-          hasAdminSign: Boolean(p.hasAdminSign),
-        }));
+              : `@Player ${idx + 1}`;
+          const displayName =
+            typeof p.displayName === 'string' && p.displayName.trim()
+              ? p.displayName.trim().slice(0, 24)
+              : username.replace(/^@+/, '');
+
+          return {
+            id: typeof p.id === 'string' && p.id ? p.id : `player_${idx + 1}`,
+            username,
+            displayName,
+            pacCoins: typeof p.pacCoins === 'number' && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
+            unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ['skin_0'],
+            selectedSkin: typeof p.selectedSkin === 'string' && p.selectedSkin ? p.selectedSkin : 'skin_0',
+            highScore: typeof p.highScore === 'number' && !isNaN(p.highScore) ? p.highScore : 0,
+            wins: typeof p.wins === 'number' && !isNaN(p.wins) ? p.wins : 0,
+            hasCheckmark: Boolean(p.hasCheckmark),
+            hasAdminSign: Boolean(p.hasAdminSign),
+          };
+        });
         const activeExists = sanitized.some(p => p.id === savedActiveId);
         return {
           players: sanitized,
@@ -251,6 +310,7 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
     const defaultPlayer: PlayerProfile = {
       id: 'player_1',
       username: '@Player 1',
+      displayName: 'Player 1',
       pacCoins: initialCoins,
       unlockedSkins: initialUnlocked,
       selectedSkin: initialSelected,
@@ -268,6 +328,7 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
         {
           id: 'player_1',
           username: '@Player 1',
+          displayName: 'Player 1',
           pacCoins: 2222,
           unlockedSkins: ['skin_0'],
           selectedSkin: 'skin_0',
@@ -596,25 +657,415 @@ const SHOP_CATEGORIES: { id: 'all' | 'unlocked' | SkinCategory; label: string }[
 
 const ITEMS_PER_PAGE = 24;
 
-const THEME_STYLES: Record<Theme, { name: string; bg: string; wall: string; dot: string }> = {
+interface ThemeStyleConfig {
+  name: string;
+  bg: string;
+  wall: string;
+  dot: string;
+  floor?: string;
+  boardBg?: string;
+  swatchWall: string;
+  swatchDot: string;
+  badge?: string;
+  isSpecial?: boolean;
+}
+
+const STANDARD_THEMES: BuiltInTheme[] = ['arcade', 'neon', 'retro'];
+const SPECIAL_THEMES: BuiltInTheme[] = [
+  'royal_gold',
+  'volcanic_lava',
+  'crystal_glacier',
+  'galaxy_nebula',
+  'sakura_blossom',
+  'toxic_biohazard',
+  'abyssal_ocean',
+  'blood_eclipse',
+  'vapor_sunset',
+  'emerald_temple',
+  'lightning_storm',
+  'candy_pop',
+  'cyber_prism',
+  'desert_mirage',
+  'shadow_phantom',
+  'aurora_borealis',
+  'crimson_samurai',
+  'starlight_mint',
+];
+
+const CUSTOM_THEMES_STORAGE_KEY = 'pac_custom_picture_themes';
+
+const CUSTOM_THEME_ACCENTS: Record<
+  CustomThemeAccent,
+  {
+    label: string;
+    wall: string;
+    dot: string;
+    text: string;
+    swatchWall: string;
+    swatchDot: string;
+  }
+> = {
+  gold: {
+    label: 'Gold',
+    wall: 'bg-amber-600/90 border-yellow-300 shadow-md shadow-amber-500/40',
+    dot: 'bg-yellow-200',
+    text: 'text-amber-100',
+    swatchWall: 'bg-amber-400',
+    swatchDot: 'bg-yellow-200',
+  },
+  cyan: {
+    label: 'Cyan',
+    wall: 'bg-sky-700/90 border-cyan-300 shadow-md shadow-cyan-400/40',
+    dot: 'bg-cyan-200',
+    text: 'text-sky-100',
+    swatchWall: 'bg-cyan-400',
+    swatchDot: 'bg-white',
+  },
+  fuchsia: {
+    label: 'Neon Pink',
+    wall: 'bg-fuchsia-700/90 border-pink-300 shadow-md shadow-fuchsia-500/40',
+    dot: 'bg-pink-200',
+    text: 'text-fuchsia-100',
+    swatchWall: 'bg-fuchsia-500',
+    swatchDot: 'bg-pink-200',
+  },
+  emerald: {
+    label: 'Emerald',
+    wall: 'bg-emerald-700/90 border-emerald-300 shadow-md shadow-emerald-400/40',
+    dot: 'bg-lime-200',
+    text: 'text-emerald-100',
+    swatchWall: 'bg-emerald-400',
+    swatchDot: 'bg-lime-200',
+  },
+  crimson: {
+    label: 'Crimson',
+    wall: 'bg-red-700/90 border-rose-300 shadow-md shadow-red-500/40',
+    dot: 'bg-amber-200',
+    text: 'text-rose-100',
+    swatchWall: 'bg-red-500',
+    swatchDot: 'bg-amber-200',
+  },
+  frost: {
+    label: 'Frost',
+    wall: 'bg-slate-700/90 border-white/80 shadow-md shadow-white/25',
+    dot: 'bg-white',
+    text: 'text-stone-100',
+    swatchWall: 'bg-slate-300',
+    swatchDot: 'bg-white',
+  },
+};
+
+function loadCustomPictureThemes(): CustomPictureTheme[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item: Partial<CustomPictureTheme>) =>
+          typeof item?.id === 'string' &&
+          item.id.length > 0 &&
+          typeof item?.name === 'string' &&
+          typeof item?.imageDataUrl === 'string' &&
+          item.imageDataUrl.startsWith('data:image/')
+      )
+      .map((item: Partial<CustomPictureTheme>, idx: number) => ({
+        id: item.id as string,
+        name: (item.name || `Photo Theme ${idx + 1}`).trim().slice(0, 28),
+        imageDataUrl: item.imageDataUrl as string,
+        accent: item.accent && item.accent in CUSTOM_THEME_ACCENTS ? item.accent : 'gold',
+      }));
+  } catch (e) {
+    return [];
+  }
+}
+
+function compressImageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read selected picture.'));
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) {
+        reject(new Error('Empty image file.'));
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1280;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.max(1, Math.round(width * ratio));
+            height = Math.max(1, Math.round(height * ratio));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawDataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+        } catch (err) {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => reject(new Error('Unsupported image format.'));
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+const THEME_STYLES: Record<BuiltInTheme, ThemeStyleConfig> = {
   arcade: {
     name: 'Classic Arcade',
     bg: 'bg-black text-amber-300',
     wall: 'bg-blue-900 border-blue-700 shadow-blue-950',
     dot: 'bg-amber-200',
+    swatchWall: 'bg-blue-600',
+    swatchDot: 'bg-amber-300',
   },
   neon: {
     name: 'Neon Cyber',
     bg: 'bg-slate-950 text-cyan-300',
     wall: 'bg-fuchsia-950 border-fuchsia-800 shadow-fuchsia-950',
     dot: 'bg-fuchsia-300',
+    swatchWall: 'bg-fuchsia-600',
+    swatchDot: 'bg-cyan-300',
   },
   retro: {
     name: 'Retro Matrix',
     bg: 'bg-zinc-950 text-emerald-300',
     wall: 'bg-emerald-950 border-emerald-800',
     dot: 'bg-yellow-300',
-  }
+    swatchWall: 'bg-emerald-600',
+    swatchDot: 'bg-yellow-300',
+  },
+  royal_gold: {
+    name: 'Royal Gold',
+    bg: 'bg-gradient-to-b from-stone-950 via-amber-950/45 to-stone-950 text-amber-200',
+    wall: 'bg-amber-600 border-yellow-300 shadow-md shadow-amber-500/40',
+    dot: 'bg-yellow-200 shadow-sm shadow-yellow-300',
+    floor: 'bg-stone-950/90',
+    boardBg: 'bg-amber-950/40 border border-amber-400/40',
+    swatchWall: 'bg-amber-400',
+    swatchDot: 'bg-yellow-200',
+    badge: 'LUXE',
+    isSpecial: true,
+  },
+  volcanic_lava: {
+    name: 'Volcanic Lava',
+    bg: 'bg-gradient-to-b from-stone-950 via-red-950/55 to-orange-950/40 text-orange-200',
+    wall: 'bg-red-700 border-orange-500 shadow-md shadow-orange-600/40',
+    dot: 'bg-amber-300',
+    floor: 'bg-stone-950/85',
+    boardBg: 'bg-red-950/40 border border-orange-500/40',
+    swatchWall: 'bg-red-600',
+    swatchDot: 'bg-orange-300',
+    badge: 'MAGMA',
+    isSpecial: true,
+  },
+  crystal_glacier: {
+    name: 'Crystal Glacier',
+    bg: 'bg-gradient-to-b from-slate-950 via-sky-950/55 to-cyan-950/40 text-sky-200',
+    wall: 'bg-sky-700 border-cyan-300 shadow-md shadow-cyan-400/30',
+    dot: 'bg-white shadow-sm shadow-cyan-200',
+    floor: 'bg-slate-950/85',
+    boardBg: 'bg-sky-950/40 border border-cyan-400/40',
+    swatchWall: 'bg-sky-400',
+    swatchDot: 'bg-white',
+    badge: 'FROST',
+    isSpecial: true,
+  },
+  galaxy_nebula: {
+    name: 'Galaxy Nebula',
+    bg: 'bg-gradient-to-b from-indigo-950 via-purple-950/75 to-black text-purple-200',
+    wall: 'bg-violet-800 border-fuchsia-400 shadow-md shadow-purple-500/40',
+    dot: 'bg-pink-200 shadow-sm shadow-pink-300',
+    floor: 'bg-indigo-950/60',
+    boardBg: 'bg-purple-950/40 border border-violet-400/40',
+    swatchWall: 'bg-violet-500',
+    swatchDot: 'bg-pink-200',
+    badge: 'COSMIC',
+    isSpecial: true,
+  },
+  sakura_blossom: {
+    name: 'Sakura Blossom',
+    bg: 'bg-gradient-to-b from-stone-950 via-rose-950/45 to-pink-950/35 text-rose-200',
+    wall: 'bg-rose-800 border-pink-400 shadow-md shadow-pink-500/30',
+    dot: 'bg-pink-200',
+    floor: 'bg-stone-950/85',
+    boardBg: 'bg-rose-950/35 border border-pink-400/40',
+    swatchWall: 'bg-rose-400',
+    swatchDot: 'bg-pink-200',
+    badge: 'BLOOM',
+    isSpecial: true,
+  },
+  toxic_biohazard: {
+    name: 'Toxic Reactor',
+    bg: 'bg-gradient-to-b from-zinc-950 via-lime-950/35 to-emerald-950/35 text-lime-300',
+    wall: 'bg-lime-800 border-lime-400 shadow-md shadow-lime-500/40',
+    dot: 'bg-lime-200 shadow-sm shadow-lime-400',
+    floor: 'bg-zinc-950/90',
+    boardBg: 'bg-lime-950/30 border border-lime-400/40',
+    swatchWall: 'bg-lime-400',
+    swatchDot: 'bg-lime-200',
+    badge: 'ACID',
+    isSpecial: true,
+  },
+  abyssal_ocean: {
+    name: 'Abyssal Ocean',
+    bg: 'bg-gradient-to-b from-slate-950 via-teal-950/55 to-blue-950/45 text-teal-200',
+    wall: 'bg-teal-800 border-teal-400 shadow-md shadow-teal-500/30',
+    dot: 'bg-cyan-200',
+    floor: 'bg-slate-950/85',
+    boardBg: 'bg-teal-950/35 border border-teal-400/40',
+    swatchWall: 'bg-teal-500',
+    swatchDot: 'bg-cyan-200',
+    badge: 'DEEP',
+    isSpecial: true,
+  },
+  blood_eclipse: {
+    name: 'Blood Eclipse',
+    bg: 'bg-gradient-to-b from-black via-red-950/45 to-black text-red-200',
+    wall: 'bg-rose-950 border-red-500 shadow-md shadow-red-600/40',
+    dot: 'bg-red-300',
+    floor: 'bg-black/90',
+    boardBg: 'bg-red-950/30 border border-red-500/40',
+    swatchWall: 'bg-red-500',
+    swatchDot: 'bg-rose-200',
+    badge: 'ECLIPSE',
+    isSpecial: true,
+  },
+  vapor_sunset: {
+    name: 'Vapor Sunset',
+    bg: 'bg-gradient-to-b from-purple-950 via-fuchsia-950/55 to-orange-950/35 text-fuchsia-200',
+    wall: 'bg-fuchsia-700 border-amber-300 shadow-md shadow-fuchsia-500/40',
+    dot: 'bg-amber-200',
+    floor: 'bg-purple-950/60',
+    boardBg: 'bg-fuchsia-950/40 border border-amber-300/40',
+    swatchWall: 'bg-fuchsia-500',
+    swatchDot: 'bg-amber-300',
+    badge: 'SYNTH',
+    isSpecial: true,
+  },
+  emerald_temple: {
+    name: 'Emerald Temple',
+    bg: 'bg-gradient-to-b from-stone-950 via-emerald-950/45 to-teal-950/35 text-emerald-200',
+    wall: 'bg-emerald-800 border-amber-400 shadow-md shadow-emerald-500/30',
+    dot: 'bg-amber-300',
+    floor: 'bg-stone-950/85',
+    boardBg: 'bg-emerald-950/35 border border-emerald-400/40',
+    swatchWall: 'bg-emerald-500',
+    swatchDot: 'bg-amber-300',
+    badge: 'RELIC',
+    isSpecial: true,
+  },
+  lightning_storm: {
+    name: 'Lightning Storm',
+    bg: 'bg-gradient-to-b from-slate-950 via-indigo-950/65 to-slate-950 text-indigo-200',
+    wall: 'bg-indigo-700 border-yellow-300 shadow-md shadow-yellow-400/30',
+    dot: 'bg-yellow-300 shadow-sm shadow-yellow-300',
+    floor: 'bg-slate-950/90',
+    boardBg: 'bg-indigo-950/40 border border-yellow-300/40',
+    swatchWall: 'bg-indigo-500',
+    swatchDot: 'bg-yellow-300',
+    badge: 'VOLT',
+    isSpecial: true,
+  },
+  candy_pop: {
+    name: 'Candy Pop',
+    bg: 'bg-gradient-to-b from-fuchsia-950 via-pink-950/55 to-sky-950/45 text-pink-200',
+    wall: 'bg-pink-600 border-cyan-300 shadow-md shadow-pink-400/40',
+    dot: 'bg-cyan-200',
+    floor: 'bg-purple-950/60',
+    boardBg: 'bg-pink-950/40 border border-pink-400/40',
+    swatchWall: 'bg-pink-500',
+    swatchDot: 'bg-cyan-300',
+    badge: 'SUGAR',
+    isSpecial: true,
+  },
+  cyber_prism: {
+    name: 'Cyber Prism',
+    bg: 'bg-gradient-to-br from-cyan-950 via-slate-950 to-fuchsia-950 text-cyan-200',
+    wall: 'bg-cyan-700 border-fuchsia-400 shadow-md shadow-cyan-400/40',
+    dot: 'bg-yellow-200',
+    floor: 'bg-slate-950/85',
+    boardBg: 'bg-cyan-950/35 border border-cyan-400/40',
+    swatchWall: 'bg-cyan-400',
+    swatchDot: 'bg-fuchsia-400',
+    badge: 'PRISM',
+    isSpecial: true,
+  },
+  desert_mirage: {
+    name: 'Desert Mirage',
+    bg: 'bg-gradient-to-b from-stone-950 via-orange-950/45 to-amber-950/35 text-amber-200',
+    wall: 'bg-orange-800 border-amber-300 shadow-md shadow-orange-500/30',
+    dot: 'bg-sky-200',
+    floor: 'bg-stone-950/85',
+    boardBg: 'bg-orange-950/35 border border-amber-400/40',
+    swatchWall: 'bg-orange-500',
+    swatchDot: 'bg-sky-200',
+    badge: 'DUNE',
+    isSpecial: true,
+  },
+  shadow_phantom: {
+    name: 'Shadow Phantom',
+    bg: 'bg-gradient-to-b from-neutral-950 via-zinc-900 to-black text-zinc-200',
+    wall: 'bg-zinc-700 border-zinc-400 shadow-md shadow-white/20',
+    dot: 'bg-white',
+    floor: 'bg-black/90',
+    boardBg: 'bg-zinc-900/70 border border-zinc-500/40',
+    swatchWall: 'bg-zinc-400',
+    swatchDot: 'bg-white',
+    badge: 'GHOST',
+    isSpecial: true,
+  },
+  aurora_borealis: {
+    name: 'Aurora Borealis',
+    bg: 'bg-gradient-to-br from-emerald-950 via-slate-950 to-violet-950 text-emerald-200',
+    wall: 'bg-teal-700 border-emerald-300 shadow-md shadow-emerald-400/40',
+    dot: 'bg-violet-200',
+    floor: 'bg-slate-950/85',
+    boardBg: 'bg-emerald-950/35 border border-teal-400/40',
+    swatchWall: 'bg-emerald-400',
+    swatchDot: 'bg-violet-300',
+    badge: 'AURORA',
+    isSpecial: true,
+  },
+  crimson_samurai: {
+    name: 'Crimson Samurai',
+    bg: 'bg-gradient-to-b from-stone-950 via-red-950/40 to-stone-950 text-rose-200',
+    wall: 'bg-red-800 border-amber-400 shadow-md shadow-red-500/30',
+    dot: 'bg-amber-200',
+    floor: 'bg-stone-950/90',
+    boardBg: 'bg-stone-900/90 border border-red-500/40',
+    swatchWall: 'bg-red-600',
+    swatchDot: 'bg-amber-300',
+    badge: 'HONOR',
+    isSpecial: true,
+  },
+  starlight_mint: {
+    name: 'Starlight Mint',
+    bg: 'bg-gradient-to-b from-slate-950 via-emerald-950/45 to-cyan-950/35 text-emerald-200',
+    wall: 'bg-emerald-600 border-teal-200 shadow-md shadow-emerald-400/30',
+    dot: 'bg-white',
+    floor: 'bg-slate-950/85',
+    boardBg: 'bg-emerald-950/30 border border-teal-300/40',
+    swatchWall: 'bg-emerald-400',
+    swatchDot: 'bg-teal-100',
+    badge: 'MINT',
+    isSpecial: true,
+  },
 };
 
 const BASE_PACMAN_MAP = [
@@ -780,7 +1231,39 @@ function VirtualJoystick({ label, activeGame, onMove }: VirtualJoystickProps) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>('arcade');
+  const [specialThemesMode, setSpecialThemesMode] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem('pac_special_themes_mode') === 'true';
+    } catch (e) {
+      return false;
+    }
+  });
+  const [customPictureThemes, setCustomPictureThemes] = useState<CustomPictureTheme[]>(() =>
+    loadCustomPictureThemes()
+  );
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const saved = localStorage.getItem('pac_active_theme') as Theme | null;
+        const specialEnabled = localStorage.getItem('pac_special_themes_mode') === 'true';
+        if (saved) {
+          if (saved.startsWith('custom_')) {
+            const customId = saved.slice(7);
+            const customs = loadCustomPictureThemes();
+            if (customs.some(c => c.id === customId)) {
+              return saved;
+            }
+          } else if (saved in THEME_STYLES) {
+            const builtIn = saved as BuiltInTheme;
+            if (STANDARD_THEMES.includes(builtIn) || specialEnabled) {
+              return builtIn;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return 'arcade';
+  });
   const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin'>('menu');
   const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
   const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
@@ -821,9 +1304,12 @@ export default function App() {
   const selectedSkin = activePlayer.selectedSkin;
 
   // Player management UI state
+  const [displayNameDraft, setDisplayNameDraft] = useState<string>(getDisplayName(activePlayer));
   const [usernameDraft, setUsernameDraft] = useState<string>(activePlayer.username);
+  const [newPlayerDisplayName, setNewPlayerDisplayName] = useState<string>('');
   const [newPlayerName, setNewPlayerName] = useState<string>('@');
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [editingPlayerDisplayName, setEditingPlayerDisplayName] = useState<string>('');
   const [editingPlayerName, setEditingPlayerName] = useState<string>('@');
   const [lobbyEditingName, setLobbyEditingName] = useState<boolean>(false);
 
@@ -838,10 +1324,15 @@ export default function App() {
   const [adminPassError, setAdminPassError] = useState<string | null>(null);
   const [adminTargetPlayerId, setAdminTargetPlayerId] = useState<string>(activePlayer.id);
   const [adminCoinAmount, setAdminCoinAmount] = useState<string>('1000');
+  const [customThemeNameInput, setCustomThemeNameInput] = useState<string>('');
+  const [customThemeAccentInput, setCustomThemeAccentInput] = useState<CustomThemeAccent>('gold');
+  const [uploadingCustomTheme, setUploadingCustomTheme] = useState<boolean>(false);
+  const customThemeFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setDisplayNameDraft(getDisplayName(activePlayer));
     setUsernameDraft(activePlayer.username);
-  }, [activePlayer.id, activePlayer.username]);
+  }, [activePlayer.id, activePlayer.displayName, activePlayer.username]);
 
   useEffect(() => {
     if (!players.some(p => p.id === adminTargetPlayerId)) {
@@ -855,6 +1346,28 @@ export default function App() {
       localStorage.setItem(STORAGE_ACTIVE_PLAYER_KEY, activePlayerId);
     } catch (e) {}
   }, [players, activePlayerId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pac_special_themes_mode', specialThemesMode ? 'true' : 'false');
+      localStorage.setItem('pac_active_theme', theme);
+    } catch (e) {}
+  }, [specialThemesMode, theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(customPictureThemes));
+    } catch (e) {
+      showNotification('Device storage full — try removing an old uploaded theme.');
+    }
+  }, [customPictureThemes]);
+
+  const customThemeIds: Theme[] = customPictureThemes.map(ct => `custom_${ct.id}` as Theme);
+  const availableThemes: Theme[] = [
+    ...STANDARD_THEMES,
+    ...(specialThemesMode ? SPECIAL_THEMES : []),
+    ...customThemeIds,
+  ];
 
   const showNotification = (msg: string) => {
     setNotification(msg);
@@ -916,6 +1429,99 @@ export default function App() {
     );
     soundManager.playKey();
     showNotification(`Updated username badges for ${target.username}!`);
+  };
+
+  const getThemeStyleConfig = (t: Theme): ThemeStyleConfig => {
+    if (t.startsWith('custom_')) {
+      const id = t.slice(7);
+      const custom = customPictureThemes.find(ct => ct.id === id);
+      if (custom) {
+        const acc = CUSTOM_THEME_ACCENTS[custom.accent] || CUSTOM_THEME_ACCENTS.gold;
+        return {
+          name: custom.name,
+          bg: `bg-stone-950 ${acc.text}`,
+          wall: acc.wall,
+          dot: acc.dot,
+          floor: 'bg-black/45',
+          boardBg: 'bg-black/65 backdrop-blur-sm border border-white/20',
+          swatchWall: acc.swatchWall,
+          swatchDot: acc.swatchDot,
+          badge: 'PHOTO',
+          isSpecial: true,
+        };
+      }
+    }
+    if (t in THEME_STYLES) {
+      return THEME_STYLES[t as BuiltInTheme];
+    }
+    return THEME_STYLES.arcade;
+  };
+
+  const toggleSpecialThemesMode = (nextEnabled?: boolean) => {
+    if (!adminUnlocked) return;
+    const targetState = typeof nextEnabled === 'boolean' ? nextEnabled : !specialThemesMode;
+    setSpecialThemesMode(targetState);
+    if (!targetState && !theme.startsWith('custom_') && SPECIAL_THEMES.includes(theme as BuiltInTheme)) {
+      setTheme('arcade');
+    }
+    soundManager.playBuy();
+    showNotification(
+      targetState
+        ? `Special Themes Mode ON! ${SPECIAL_THEMES.length} special themes unlocked!`
+        : 'Special Themes Mode OFF — switched back to standard themes.'
+    );
+  };
+
+  const activateAdminSpecialTheme = (selected: Theme) => {
+    if (!adminUnlocked) return;
+    setSpecialThemesMode(true);
+    setTheme(selected);
+    soundManager.playBuy();
+    showNotification(`Equipped Special Theme: ${getThemeStyleConfig(selected).name}!`);
+  };
+
+  const handleUploadCustomTheme = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !adminUnlocked) return;
+    if (!file.type.startsWith('image/')) {
+      showNotification('Please select an image file from your device.');
+      return;
+    }
+
+    setUploadingCustomTheme(true);
+    try {
+      const imageDataUrl = await compressImageFileToDataUrl(file);
+      const baseFileName = file.name.replace(/\.[^/.]+$/, '').trim();
+      const finalName = (customThemeNameInput.trim() || baseFileName || `Photo Theme ${customPictureThemes.length + 1}`).slice(0, 28);
+      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const created: CustomPictureTheme = {
+        id,
+        name: finalName,
+        imageDataUrl,
+        accent: customThemeAccentInput,
+      };
+      setCustomPictureThemes(prev => [created, ...prev].slice(0, 12));
+      setTheme(`custom_${id}`);
+      setCustomThemeNameInput('');
+      soundManager.playBuy();
+      showNotification(`Uploaded & equipped "${finalName}"!`);
+    } catch (err) {
+      showNotification('Could not load that picture. Please try another image.');
+    } finally {
+      setUploadingCustomTheme(false);
+    }
+  };
+
+  const deleteCustomTheme = (id: string) => {
+    if (!adminUnlocked) return;
+    const target = customPictureThemes.find(ct => ct.id === id);
+    setCustomPictureThemes(prev => prev.filter(ct => ct.id !== id));
+    if (theme === `custom_${id}`) {
+      setTheme('arcade');
+    }
+    soundManager.playKey();
+    showNotification(`Removed theme "${target?.name || 'Picture Theme'}"`);
   };
 
   const recordWinStats = (finalScore: number) => {
@@ -992,26 +1598,37 @@ export default function App() {
     setter(`@${raw.slice(1).replace(/^@+/, '')}`);
   };
 
-  const renamePlayer = (playerId: string, rawName: string) => {
-    const cleanBody = rawName.trim().replace(/^@+/, '').trim();
+  const renamePlayer = (playerId: string, rawDisplayName: string, rawUsername: string) => {
+    const cleanDisplay = rawDisplayName.trim().slice(0, 24);
+    const cleanBody = rawUsername.trim().replace(/^@+/, '').trim();
+    if (!cleanDisplay) {
+      showNotification('Please enter a display name.');
+      return false;
+    }
     if (!cleanBody) {
-      showNotification('Please enter a player name.');
+      showNotification('Please enter a username.');
       return false;
     }
     const formatted = formatUsername(cleanBody);
-    setPlayers(prev => prev.map(p => (p.id === playerId ? { ...p, username: formatted } : p)));
+    setPlayers(prev =>
+      prev.map(p => (p.id === playerId ? { ...p, displayName: cleanDisplay, username: formatted } : p))
+    );
     soundManager.playKey();
-    showNotification(`Username changed to "${formatted}"`);
+    showNotification(`Saved "${cleanDisplay}" (${formatted})`);
     return true;
   };
 
-  const createPlayer = (rawName: string) => {
-    const cleanBody = rawName.trim().replace(/^@+/, '').trim();
-    const finalName = formatUsername(cleanBody || `Player ${players.length + 1}`);
+  const createPlayer = (rawDisplayName: string, rawUsername: string) => {
+    const cleanDisplay = rawDisplayName.trim().slice(0, 24);
+    const cleanBody = rawUsername.trim().replace(/^@+/, '').trim();
+    const fallbackLabel = `Player ${players.length + 1}`;
+    const finalDisplay = cleanDisplay || cleanBody || fallbackLabel;
+    const finalName = formatUsername(cleanBody || finalDisplay);
     const newId = `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const created: PlayerProfile = {
       id: newId,
       username: finalName,
+      displayName: finalDisplay,
       pacCoins: 2222,
       unlockedSkins: ['skin_0'],
       selectedSkin: 'skin_0',
@@ -1020,11 +1637,12 @@ export default function App() {
     };
     setPlayers(prev => [...prev, created]);
     setActivePlayerId(newId);
+    setNewPlayerDisplayName('');
     setNewPlayerName('@');
     setShopPage(1);
     setLobbyEditingName(false);
     soundManager.playBuy();
-    showNotification(`Created & switched to ${finalName}!`);
+    showNotification(`Created & switched to ${finalDisplay} (${finalName})!`);
   };
 
   const deletePlayer = (playerId: string) => {
@@ -1195,16 +1813,18 @@ export default function App() {
     },
     onShoulderLeft: () => {
       if (gameState === 'menu') {
-        const themes: Theme[] = ['arcade', 'neon', 'retro'];
-        setTheme(prev => themes[(themes.indexOf(prev) - 1 + themes.length) % themes.length]);
+        const themes = availableThemes;
+        const idx = themes.indexOf(theme);
+        setTheme(themes[(idx - 1 + themes.length) % themes.length]);
       } else if (gameState === 'shop') {
         setShopPage(p => Math.max(1, p - 1));
       }
     },
     onShoulderRight: () => {
       if (gameState === 'menu') {
-        const themes: Theme[] = ['arcade', 'neon', 'retro'];
-        setTheme(prev => themes[(themes.indexOf(prev) + 1) % themes.length]);
+        const themes = availableThemes;
+        const idx = themes.indexOf(theme);
+        setTheme(themes[(idx + 1) % themes.length]);
       } else if (gameState === 'shop') {
         const query = shopSearch.trim().toLowerCase();
         const filteredCount = SKINS.filter(skin => {
@@ -1228,11 +1848,24 @@ export default function App() {
   });
 
   const swipeStartRef = useRef<Position | null>(null);
-  const style = THEME_STYLES[theme];
+  const activeCustomTheme = theme.startsWith('custom_')
+    ? customPictureThemes.find(ct => `custom_${ct.id}` === theme) || null
+    : null;
+  const style = getThemeStyleConfig(theme);
   const activeSkinObj = SKINS.find(s => s.id === selectedSkin) || SKINS[0];
 
   return (
-    <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}>
+    <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden`}>
+      {activeCustomTheme && (
+        <>
+          <img
+            src={activeCustomTheme.imageDataUrl}
+            alt={activeCustomTheme.name}
+            className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0"
+          />
+          <div className="fixed inset-0 bg-black/50 pointer-events-none z-0" />
+        </>
+      )}
       <OfflineIndicator />
       {notification && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-amber-400 text-stone-950 px-5 py-2.5 rounded-xl shadow-2xl font-bold flex items-center gap-2 animate-bounce">
@@ -1301,7 +1934,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== 'playing' ? 'pb-20 md:pb-4' : ''}`}>
+      <main className={`relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== 'playing' ? 'pb-20 md:pb-4' : ''}`}>
         {gameState === 'menu' && (
           <div className="w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
             <div className="w-20 h-20 rounded-full bg-yellow-400/20 border border-yellow-400/40 flex items-center justify-center mx-auto shadow-lg text-4xl">
@@ -1322,55 +1955,58 @@ export default function App() {
                   {!lobbyEditingName ? (
                     <div className="flex items-center gap-2 mt-0.5 min-w-0">
                       <span className="font-bold text-base text-stone-100 min-w-0">
-                        <PlayerNameWithBadges player={activePlayer} />
+                        <PlayerNameWithBadges player={activePlayer} showHandle />
                       </span>
-                      <button
-                        onClick={() => {
-                          setUsernameDraft(activePlayer.username);
-                          setLobbyEditingName(true);
-                        }}
-                        className="p-1 rounded-lg text-stone-400 hover:text-yellow-400 hover:bg-stone-800 transition-colors"
-                        title="Rename player"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
                     </div>
                   ) : (
                     <form
                       onSubmit={e => {
                         e.preventDefault();
-                        if (renamePlayer(activePlayer.id, usernameDraft)) {
+                        if (renamePlayer(activePlayer.id, displayNameDraft, usernameDraft)) {
                           setLobbyEditingName(false);
                         }
                       }}
-                      className="flex items-center gap-2 mt-1.5"
+                      className="space-y-2 mt-1.5"
                     >
-                      <input
-                        type="text"
-                        value={usernameDraft}
-                        maxLength={25}
-                        autoFocus
-                        onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
-                        onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
-                        placeholder="Enter @username"
-                        className="w-full max-w-[200px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-sm text-stone-100 focus:outline-none focus:border-yellow-400"
-                      />
-                      <button
-                        type="submit"
-                        className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-stone-950 text-xs font-bold shrink-0"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUsernameDraft(activePlayer.username);
-                          setLobbyEditingName(false);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold shrink-0"
-                      >
-                        Cancel
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={displayNameDraft}
+                          maxLength={24}
+                          autoFocus
+                          onChange={e => setDisplayNameDraft(e.target.value)}
+                          placeholder="Display name (no @ needed)"
+                          className="w-full max-w-[190px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                        />
+                        <input
+                          type="text"
+                          value={usernameDraft}
+                          maxLength={25}
+                          onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
+                          onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
+                          placeholder="Enter @username"
+                          className="w-full max-w-[170px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-stone-950 text-xs font-bold shrink-0"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDisplayNameDraft(getDisplayName(activePlayer));
+                            setUsernameDraft(activePlayer.username);
+                            setLobbyEditingName(false);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold shrink-0"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </form>
                   )}
                 </div>
@@ -1386,17 +2022,59 @@ export default function App() {
             </div>
 
             <div className="space-y-3 text-left">
-              <label className="text-xs font-semibold uppercase tracking-wider text-stone-400">Select Arcade Theme</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(THEME_STYLES) as Theme[]).map(t => (
-                  <button
-                    key={t}
-                    onClick={() => setTheme(t)}
-                    className={`p-3 rounded-xl border text-xs font-semibold transition-all ${theme === t ? 'border-yellow-400 bg-yellow-400/10 text-yellow-300' : 'border-stone-800 bg-stone-950 text-stone-400'}`}
-                  >
-                    {THEME_STYLES[t].name}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                  Select Arcade Theme
+                </label>
+                {(specialThemesMode || customPictureThemes.length > 0) && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      {specialThemesMode ? `Special Mode (${availableThemes.length})` : `${availableThemes.length} Themes`}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <div className={`grid grid-cols-3 gap-2 ${availableThemes.length > 3 ? 'max-h-48 overflow-y-auto pr-1' : ''}`}>
+                {availableThemes.map(t => {
+                  const cfg = getThemeStyleConfig(t);
+                  const customPic = t.startsWith('custom_')
+                    ? customPictureThemes.find(ct => `custom_${ct.id}` === t) || null
+                    : null;
+                  const isActive = theme === t;
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => setTheme(t)}
+                      className={`p-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-start gap-1.5 text-left ${
+                        isActive
+                          ? 'border-yellow-400 bg-yellow-400/10 text-yellow-300'
+                          : 'border-stone-800 bg-stone-950 text-stone-400 hover:border-stone-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full gap-1">
+                        {customPic ? (
+                          <img
+                            src={customPic.imageDataUrl}
+                            alt=""
+                            className="w-5 h-3.5 rounded object-cover border border-white/20"
+                          />
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <span className={`w-2.5 h-2.5 rounded-full ${cfg.swatchWall}`} />
+                            <span className={`w-2 h-2 rounded-full ${cfg.swatchDot}`} />
+                          </span>
+                        )}
+                        {cfg.badge && (
+                          <span className="text-[9px] font-black px-1 py-0.5 rounded bg-stone-800 text-amber-300">
+                            {cfg.badge}
+                          </span>
+                        )}
+                      </div>
+                      <span className="truncate w-full">{cfg.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1430,9 +2108,9 @@ export default function App() {
                   <Users className="w-6 h-6 text-yellow-400" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-black">Players & Username</h2>
+                  <h2 className="text-2xl font-black">Players & Display Name</h2>
                   <p className="text-xs text-stone-400">
-                    Switch between player profiles, rename your username, or add a new player.
+                    Switch between player profiles, set your Display Name (no @ needed) & @username, or add a new player.
                   </p>
                 </div>
               </div>
@@ -1444,7 +2122,7 @@ export default function App() {
               </button>
             </div>
 
-            {/* Active Player Username Editor */}
+            {/* Active Player Display Name & Username Editor */}
             <div className="bg-stone-950/80 border border-yellow-400/30 rounded-2xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
@@ -1454,9 +2132,9 @@ export default function App() {
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-yellow-400">Current Player</div>
                     <div className="text-lg font-extrabold text-stone-100">
-                      <PlayerNameWithBadges player={activePlayer} />
+                      <PlayerNameWithBadges player={activePlayer} showHandle />
                     </div>
-                    <div className="text-xs text-stone-400 flex items-center gap-3 mt-0.5 tabular-nums">
+                    <div className="text-xs text-stone-400 flex items-center gap-3 mt-1 tabular-nums">
                       <span>{activePlayer.pacCoins.toLocaleString()} PAC</span>
                       <span>&middot;</span>
                       <span>{activePlayer.unlockedSkins.length}/{SKINS.length} Skins</span>
@@ -1470,27 +2148,47 @@ export default function App() {
               <form
                 onSubmit={e => {
                   e.preventDefault();
-                  renamePlayer(activePlayer.id, usernameDraft);
+                  renamePlayer(activePlayer.id, displayNameDraft, usernameDraft);
                 }}
-                className="flex flex-col sm:flex-row gap-2.5"
+                className="space-y-3"
               >
-                <div className="relative flex-1">
-                  <Pencil className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={usernameDraft}
-                    maxLength={25}
-                    onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
-                    onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
-                    placeholder="Enter your @username..."
-                    className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">
+                      Display Name (no @ needed)
+                    </label>
+                    <input
+                      type="text"
+                      value={displayNameDraft}
+                      maxLength={24}
+                      onChange={e => setDisplayNameDraft(e.target.value)}
+                      placeholder="Enter display name..."
+                      className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">
+                      Username (@ required)
+                    </label>
+                    <div className="relative">
+                      <Pencil className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={usernameDraft}
+                        maxLength={25}
+                        onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
+                        onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
+                        placeholder="Enter your @username..."
+                        className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                      />
+                    </div>
+                  </div>
                 </div>
                 <button
                   type="submit"
                   className="px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm whitespace-nowrap shrink-0"
                 >
-                  Save Username
+                  Save Profile Names
                 </button>
               </form>
             </div>
@@ -1528,31 +2226,41 @@ export default function App() {
                               <form
                                 onSubmit={e => {
                                   e.preventDefault();
-                                  if (renamePlayer(player.id, editingPlayerName)) {
+                                  if (renamePlayer(player.id, editingPlayerDisplayName, editingPlayerName)) {
                                     setEditingPlayerId(null);
                                   }
                                 }}
-                                className="flex items-center gap-1.5"
+                                className="space-y-1.5"
                               >
                                 <input
                                   type="text"
-                                  value={editingPlayerName}
-                                  maxLength={25}
+                                  value={editingPlayerDisplayName}
+                                  maxLength={24}
                                   autoFocus
-                                  onKeyDown={e => handleUsernameInputKeyDown(e, setEditingPlayerName)}
-                                  onChange={e => handleUsernameInputChange(e, setEditingPlayerName)}
-                                  className="w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                                  onChange={e => setEditingPlayerDisplayName(e.target.value)}
+                                  placeholder="Display name"
+                                  className="w-32 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400 block"
                                 />
-                                <button
-                                  type="submit"
-                                  className="px-2 py-1 bg-yellow-400 text-stone-950 rounded-lg text-[11px] font-bold"
-                                >
-                                  Save
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={editingPlayerName}
+                                    maxLength={25}
+                                    onKeyDown={e => handleUsernameInputKeyDown(e, setEditingPlayerName)}
+                                    onChange={e => handleUsernameInputChange(e, setEditingPlayerName)}
+                                    className="w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="px-2 py-1 bg-yellow-400 text-stone-950 rounded-lg text-[11px] font-bold"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
                               </form>
                             ) : (
                               <div className="font-bold text-sm text-stone-100">
-                                <PlayerNameWithBadges player={player} compact />
+                                <PlayerNameWithBadges player={player} compact showHandle />
                               </div>
                             )}
                             <div className="text-[11px] text-stone-400 mt-0.5 tabular-nums truncate">
@@ -1565,10 +2273,11 @@ export default function App() {
                           <button
                             onClick={() => {
                               setEditingPlayerId(player.id);
+                              setEditingPlayerDisplayName(getDisplayName(player));
                               setEditingPlayerName(formatUsername(player.username));
                             }}
                             className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 transition-colors"
-                            title="Rename player"
+                            title="Edit display name & username"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1600,7 +2309,7 @@ export default function App() {
                             <span>Active Player</span>
                           </>
                         ) : (
-                          <span>Switch to {formatUsername(player.username)}</span>
+                          <span>Switch to {getDisplayName(player)}</span>
                         )}
                       </button>
                     </div>
@@ -1613,7 +2322,7 @@ export default function App() {
             <form
               onSubmit={e => {
                 e.preventDefault();
-                createPlayer(newPlayerName);
+                createPlayer(newPlayerDisplayName, newPlayerName);
               }}
               className="pt-4 border-t border-stone-800 space-y-2.5"
             >
@@ -1623,12 +2332,20 @@ export default function App() {
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   type="text"
+                  value={newPlayerDisplayName}
+                  maxLength={24}
+                  onChange={e => setNewPlayerDisplayName(e.target.value)}
+                  placeholder={`Display name (no @ needed, e.g. Player ${players.length + 1})`}
+                  className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                />
+                <input
+                  type="text"
                   value={newPlayerName}
                   maxLength={25}
                   onKeyDown={e => handleUsernameInputKeyDown(e, setNewPlayerName)}
                   onChange={e => handleUsernameInputChange(e, setNewPlayerName)}
-                  placeholder={`New player name (e.g. @Player ${players.length + 1})`}
-                  className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                  placeholder={`@username (e.g. @Player ${players.length + 1})`}
+                  className="sm:w-52 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
                 />
                 <button
                   type="submit"
@@ -1860,7 +2577,7 @@ export default function App() {
                   }
                 }}
               >
-                <div className="bg-black p-2 rounded-2xl relative">
+                <div className={`${style.boardBg || 'bg-black'} p-2 rounded-2xl relative`}>
                   <div className="relative">
                     <div 
                       className="grid gap-[1px]"
@@ -1877,7 +2594,7 @@ export default function App() {
                             <div
                               key={`${x}-${y}`}
                               className={`w-4 h-4 sm:w-6 sm:h-6 rounded-sm flex items-center justify-center relative ${
-                                isWall ? style.wall : 'bg-stone-950/80'
+                                isWall ? style.wall : (style.floor || 'bg-stone-950/80')
                               }`}
                             >
                               {isDot && <div className={`w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full ${style.dot}`} />}
@@ -2072,7 +2789,7 @@ export default function App() {
                       <span className="flex items-center gap-1.5 flex-wrap">
                         <span>Managing</span>
                         <strong className="text-stone-100 inline-flex items-center">
-                          <PlayerNameWithBadges player={targetPlayer} compact />
+                          <PlayerNameWithBadges player={targetPlayer} compact showHandle />
                         </strong>
                       </span>
                     </div>
@@ -2085,7 +2802,7 @@ export default function App() {
                         Username Badges
                       </span>
                       <span className="text-xs font-bold text-stone-100">
-                        <PlayerNameWithBadges player={targetPlayer} compact />
+                        <PlayerNameWithBadges player={targetPlayer} compact showHandle />
                       </span>
                     </div>
 
@@ -2165,6 +2882,202 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* Special Themes Mode */}
+                  <div className="bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Palette className="w-4 h-4 text-fuchsia-400" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-stone-300">
+                          Special Themes Mode ({SPECIAL_THEMES.length} Extra Themes)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleSpecialThemesMode()}
+                        className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-colors flex items-center gap-1.5 ${
+                          specialThemesMode
+                            ? 'border-fuchsia-400 bg-fuchsia-400/20 text-fuchsia-200'
+                            : 'border-stone-700 bg-stone-900 text-stone-400 hover:border-stone-600'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{specialThemesMode ? 'MODE: ON' : 'MODE: OFF'}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
+                      <span>
+                        Active Theme:{' '}
+                        <strong className="text-stone-100">{style.name}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const others = SPECIAL_THEMES.filter(t => t !== theme);
+                          const pool = others.length > 0 ? others : SPECIAL_THEMES;
+                          const pick = pool[Math.floor(Math.random() * pool.length)];
+                          activateAdminSpecialTheme(pick);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-fuchsia-500 to-amber-500 hover:from-fuchsia-400 hover:to-amber-400 text-stone-950 font-extrabold text-xs"
+                      >
+                        Random Special Theme
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
+                      {SPECIAL_THEMES.map(t => {
+                        const cfg = THEME_STYLES[t];
+                        const isEquipped = theme === t;
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => activateAdminSpecialTheme(t)}
+                            className={`p-2.5 rounded-xl border text-left transition-all space-y-1.5 ${
+                              isEquipped
+                                ? 'border-yellow-400 bg-yellow-400/15 text-yellow-200'
+                                : 'border-stone-800 bg-stone-900/90 text-stone-300 hover:border-stone-600'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="inline-flex items-center gap-1">
+                                <span className={`w-3 h-3 rounded-full ${cfg.swatchWall}`} />
+                                <span className={`w-2.5 h-2.5 rounded-full ${cfg.swatchDot}`} />
+                              </span>
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">
+                                {isEquipped ? 'ACTIVE' : cfg.badge}
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold truncate">{cfg.name}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Upload Picture Theme from Device */}
+                  <div className="bg-stone-950/80 border border-stone-800 rounded-2xl p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4 text-cyan-400" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-stone-300">
+                          Upload Picture Theme (From Device)
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-bold text-stone-400">
+                        {customPictureThemes.length}/12 Saved
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={customThemeNameInput}
+                        maxLength={28}
+                        onChange={e => setCustomThemeNameInput(e.target.value)}
+                        placeholder="Theme name (optional)"
+                        className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-stone-100 placeholder-stone-500 focus:outline-none focus:border-cyan-400"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(Object.keys(CUSTOM_THEME_ACCENTS) as CustomThemeAccent[]).map(accKey => {
+                          const acc = CUSTOM_THEME_ACCENTS[accKey];
+                          const isSelected = customThemeAccentInput === accKey;
+                          return (
+                            <button
+                              key={accKey}
+                              type="button"
+                              onClick={() => setCustomThemeAccentInput(accKey)}
+                              title={`Wall & Dot color: ${acc.label}`}
+                              className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-colors ${
+                                isSelected
+                                  ? 'border-cyan-400 bg-cyan-400/15 text-cyan-200'
+                                  : 'border-stone-800 bg-stone-900 text-stone-400 hover:border-stone-700'
+                              }`}
+                            >
+                              <span className={`w-2.5 h-2.5 rounded-full ${acc.swatchWall}`} />
+                              <span>{acc.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <input
+                      ref={customThemeFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleUploadCustomTheme}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingCustomTheme}
+                      onClick={() => customThemeFileInputRef.current?.click()}
+                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 hover:to-sky-400 disabled:opacity-60 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-2 transition-all"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>
+                        {uploadingCustomTheme ? 'Loading Picture...' : 'Choose Picture from Device'}
+                      </span>
+                    </button>
+
+                    {customPictureThemes.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 max-h-60 overflow-y-auto pr-1">
+                        {customPictureThemes.map(ct => {
+                          const themeKey = `custom_${ct.id}` as Theme;
+                          const isEquipped = theme === themeKey;
+                          return (
+                            <div
+                              key={ct.id}
+                              className={`rounded-xl border overflow-hidden flex flex-col transition-all ${
+                                isEquipped
+                                  ? 'border-yellow-400 bg-yellow-400/15'
+                                  : 'border-stone-800 bg-stone-900/90'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTheme(themeKey);
+                                  soundManager.playBuy();
+                                  showNotification(`Equipped "${ct.name}"!`);
+                                }}
+                                className="text-left flex-1 flex flex-col"
+                              >
+                                <div className="relative w-full h-16 bg-stone-950">
+                                  <img
+                                    src={ct.imageDataUrl}
+                                    alt={ct.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-black text-amber-300">
+                                    {isEquipped ? 'ACTIVE' : 'PHOTO'}
+                                  </span>
+                                </div>
+                                <div className="px-2.5 py-1.5 text-xs font-bold text-stone-100 truncate w-full">
+                                  {ct.name}
+                                </div>
+                              </button>
+                              <div className="px-2.5 pb-2 flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-stone-400">
+                                  {CUSTOM_THEME_ACCENTS[ct.accent]?.label || 'Gold'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteCustomTheme(ct.id)}
+                                  className="p-1 rounded-md text-stone-400 hover:text-red-400 hover:bg-red-500/15 transition-colors"
+                                  title="Delete picture theme"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   {/* Quick Coin Grants */}
                   <div className="space-y-2.5">
                     <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">
@@ -2238,7 +3151,7 @@ export default function App() {
         })()}
       </main>
 
-      <footer className="hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
+      <footer className="relative z-10 hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
         PACMAZZE &middot; Android &amp; Web Arcade
       </footer>
 
