@@ -1934,7 +1934,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== 'playing' ? 'pb-20 md:pb-4' : ''}`}>
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full">
         {gameState === 'menu' && (
           <div className="w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
             <div className="w-20 h-20 rounded-full bg-yellow-400/20 border border-yellow-400/40 flex items-center justify-center mx-auto shadow-lg text-4xl">
@@ -3151,8 +3151,8 @@ export default function App() {
         })()}
       </main>
 
-      <footer className="relative z-10 hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60">
-        PACMAZZE &middot; Android &amp; Web Arcade
+      <footer className={`relative z-10 py-5 text-center text-xs font-semibold tracking-wider text-stone-400 border-t border-stone-800/60 ${gameState !== 'playing' ? 'pb-24 md:pb-5' : ''}`}>
+        PACMAZZE BY GULTEKINEGEM21MAX
       </footer>
 
       {gameState !== 'playing' && (

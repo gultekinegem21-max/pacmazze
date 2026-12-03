@@ -15761,7 +15761,7 @@ function App() {
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-				className: `relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full ${gameState !== "playing" ? "pb-20 md:pb-4" : ""}`,
+				className: "relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full",
 				children: [
 					gameState === "menu" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6",
@@ -16904,8 +16904,8 @@ function App() {
 				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", {
-				className: "relative z-10 hidden md:block py-6 text-center text-xs text-stone-500 border-t border-stone-800/60",
-				children: "PACMAZZE · Android & Web Arcade"
+				className: `relative z-10 py-5 text-center text-xs font-semibold tracking-wider text-stone-400 border-t border-stone-800/60 ${gameState !== "playing" ? "pb-24 md:pb-5" : ""}`,
+				children: "PACMAZZE BY GULTEKINEGEM21MAX"
 			}),
 			gameState !== "playing" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
 				"aria-label": "Mobile navigation",
