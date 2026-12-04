@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'gultekinegem21@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandleKey(key) {
+      return key is string && key.size() >= 1 && key.size() <= 24 && key.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'handleKey', 'username', 'displayName',
+        'selectedSkin', 'wins', 'highScore', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'handleKey', 'username', 'displayName',
+        'selectedSkin', 'wins', 'highScore', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      isValidHandleKey(data.handleKey) &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 25 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24 &&
+      data.selectedSkin is string && data.selectedSkin.size() >= 1 && data.selectedSkin.size() <= 32 &&
+      data.wins is int && data.wins >= 0 &&
+      data.highScore is int && data.highScore >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPublicHandle(data) {
+      return data.keys().hasAll([
+        'uid', 'username', 'usernameLower', 'displayName',
+        'selectedSkin', 'wins', 'highScore', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'username', 'usernameLower', 'displayName',
+        'selectedSkin', 'wins', 'highScore', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 25 &&
+      data.usernameLower is string && data.usernameLower.size() >= 2 && data.usernameLower.size() <= 25 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24 &&
+      data.selectedSkin is string && data.selectedSkin.size() >= 1 && data.selectedSkin.size() <= 32 &&
+      data.wins is int && data.wins >= 0 &&
+      data.highScore is int && data.highScore >= 0 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+        'fromUid', 'toUid', 'fromUsername', 'fromDisplayName', 'fromSkin',
+        'toUsername', 'toDisplayName', 'toSkin', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'fromUid', 'toUid', 'fromUsername', 'fromDisplayName', 'fromSkin',
+        'toUsername', 'toDisplayName', 'toSkin', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.fromUid) &&
+      isValidId(data.toUid) &&
+      data.fromUid != data.toUid &&
+      data.fromUsername is string && data.fromUsername.size() >= 2 && data.fromUsername.size() <= 25 &&
+      data.fromDisplayName is string && data.fromDisplayName.size() >= 1 && data.fromDisplayName.size() <= 24 &&
+      data.fromSkin is string && data.fromSkin.size() >= 1 && data.fromSkin.size() <= 32 &&
+      data.toUsername is string && data.toUsername.size() >= 2 && data.toUsername.size() <= 25 &&
+      data.toDisplayName is string && data.toDisplayName.size() >= 1 && data.toDisplayName.size() <= 24 &&
+      data.toSkin is string && data.toSkin.size() >= 1 && data.toSkin.size() <= 32 &&
+      data.status in ['pending', 'accepted', 'declined'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Startup Connection Probe ---
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // --- Admin Registry (read-only from client SDK) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // --- Cloud User Profiles (owner-only, atomically linked to PublicHandle) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/usernames/$(incoming().handleKey));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        (isOwner(userId) || isAdmin()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'handleKey', 'username', 'displayName', 'selectedSkin', 'wins', 'highScore', 'updatedAt'
+        ]) &&
+        existsAfter(/databases/$(database)/documents/usernames/$(incoming().handleKey));
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Public Username Lookup Directory (exact get only, no list, no PII) ---
+    match /usernames/{handleKey} {
+      allow get: if isValidHandleKey(handleKey);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidHandleKey(handleKey) &&
+        isValidPublicHandle(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.handleKey == handleKey;
+
+      allow update: if isVerifiedUser() &&
+        isValidHandleKey(handleKey) &&
+        isValidPublicHandle(incoming()) &&
+        (existing().uid == request.auth.uid || isAdmin()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'usernameLower', 'displayName', 'selectedSkin', 'wins', 'highScore', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidHandleKey(handleKey) &&
+        (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // --- Cloud Friend Requests ---
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() &&
+        isValidId(requestId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming()) &&
+        requestId == incoming().fromUid + '__' + incoming().toUid &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().toUid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming()) &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().toUid == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status in ['accepted', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'toDisplayName', 'toUsername', 'toSkin', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+    }
+  }
+}
