@@ -9,12 +9,9 @@ import {
   Play, Coins, ShoppingBag, Check, Lock,
   Search, ChevronLeft, ChevronRight, RotateCcw,
   Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck, BadgeCheck, Palette,
-  Upload, Image as ImageIcon, Cloud
+  Upload, Image as ImageIcon
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
-import { CloudFriendsView } from './components/CloudFriendsView';
-import { useCloudFriends } from './hooks/useCloudFriends';
-import { useDeviceFriends } from './hooks/useDeviceFriends';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
 import { useKeyboardRemote } from './hooks/useKeyboardRemote';
 
@@ -1267,7 +1264,7 @@ export default function App() {
     } catch (e) {}
     return 'arcade';
   });
-  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin' | 'friends'>('menu');
+  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin'>('menu');
   const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
   const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
   const prevPlayerPosRef = useRef<Position>({ x: 9, y: 13 });
@@ -1305,55 +1302,6 @@ export default function App() {
   const pacCoins = activePlayer.pacCoins;
   const unlockedSkins = activePlayer.unlockedSkins;
   const selectedSkin = activePlayer.selectedSkin;
-
-  const {
-    cloudUser,
-    authReady,
-    cloudProfile,
-    syncingProfile,
-    handleConflict,
-    pendingIncoming,
-    pendingOutgoing,
-    acceptedFriends,
-    linkToCloud,
-    unlinkCloud,
-    syncProfileToCloud,
-    sendFriendRequestByUsername,
-    respondToFriendRequest,
-    removeFriendRequest,
-  } = useCloudFriends({
-    username: activePlayer.username,
-    displayName: getDisplayName(activePlayer),
-    selectedSkin: activePlayer.selectedSkin,
-    wins: activePlayer.wins,
-    highScore: activePlayer.highScore,
-  });
-
-  const {
-    deviceId: currentDeviceId,
-    requests: deviceRequests,
-    loading: deviceLoading,
-    refreshRequests: refreshDeviceRequests,
-    sendRequest: sendDeviceRequest,
-    respondRequest: respondDeviceRequest,
-    removeRequest: removeDeviceRequest,
-  } = useDeviceFriends(
-    players.map(p => ({
-      id: p.id,
-      username: p.username,
-      displayName: getDisplayName(p),
-      selectedSkin: p.selectedSkin,
-    })),
-    gameState === 'friends'
-  );
-
-  const devicePendingIncomingCount = deviceRequests.filter(
-    req =>
-      req.status === 'pending' &&
-      req.toDeviceId === currentDeviceId &&
-      req.toPlayerId === activePlayer.id
-  ).length;
-  const totalPendingFriendRequests = pendingIncoming.length + devicePendingIncomingCount;
 
   // Player management UI state
   const [displayNameDraft, setDisplayNameDraft] = useState<string>(getDisplayName(activePlayer));
@@ -1939,15 +1887,6 @@ export default function App() {
         <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-stone-300">
           <button onClick={() => setGameState('menu')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'menu' ? 'text-yellow-400' : ''}`}>Lobby</button>
           <button onClick={() => setGameState('players')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'players' ? 'text-yellow-400' : ''}`}>Players ({players.length})</button>
-          <button onClick={() => setGameState('friends')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === 'friends' ? 'text-yellow-400' : ''}`}>
-            <Cloud className="w-3.5 h-3.5 text-sky-400" />
-            <span>Friends</span>
-            {totalPendingFriendRequests > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-sky-400 text-stone-950 text-[10px] font-black leading-none">
-                {totalPendingFriendRequests}
-              </span>
-            )}
-          </button>
           <button onClick={() => setGameState('shop')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'shop' ? 'text-yellow-400' : ''}`}>Shop ({SKINS.length})</button>
           <button onClick={() => { setAdminPassError(null); setGameState('admin'); }} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === 'admin' ? 'text-yellow-400' : ''}`}>
             <Shield className="w-3.5 h-3.5" />
@@ -2155,80 +2094,10 @@ export default function App() {
                   <ShoppingBag className="w-5 h-5 text-yellow-400" />
                   <span>Shop ({SKINS.length})</span>
                 </button>
-                <button
-                  onClick={() => setGameState('friends')}
-                  className="px-4 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-                >
-                  <Cloud className="w-5 h-5 text-sky-400" />
-                  <span>Friends</span>
-                  {totalPendingFriendRequests > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-sky-400 text-stone-950 text-[10px] font-black leading-none">
-                      {totalPendingFriendRequests}
-                    </span>
-                  )}
-                </button>
               </div>
               <PWAInstallButton variant="lobby" />
             </div>
           </div>
-        )}
-
-        {gameState === 'friends' && (
-          <CloudFriendsView
-            cloudUser={cloudUser}
-            authReady={authReady}
-            cloudProfile={cloudProfile}
-            syncingProfile={syncingProfile}
-            handleConflict={handleConflict}
-            currentDeviceId={currentDeviceId}
-            activePlayerId={activePlayer.id}
-            activeUsername={activePlayer.username}
-            activeDisplayName={getDisplayName(activePlayer)}
-            activeSkin={{
-              id: activeSkinObj.id,
-              emoji: activeSkinObj.emoji,
-              style: activeSkinObj.style,
-            }}
-            localPlayers={players.map(p => ({
-              id: p.id,
-              username: p.username,
-              displayName: getDisplayName(p),
-              selectedSkin: p.selectedSkin,
-            }))}
-            deviceRequests={deviceRequests}
-            deviceLoading={deviceLoading}
-            pendingIncoming={pendingIncoming}
-            pendingOutgoing={pendingOutgoing}
-            acceptedFriends={acceptedFriends}
-            getSkinPreview={skinId => {
-              const found = SKINS.find(s => s.id === skinId) || SKINS[0];
-              return { id: found.id, emoji: found.emoji, style: found.style };
-            }}
-            onBackToLobby={() => setGameState('menu')}
-            onGoToPlayers={() => setGameState('players')}
-            onSwitchLocalPlayer={playerId => {
-              switchPlayer(playerId);
-            }}
-            onRefreshDeviceRequests={refreshDeviceRequests}
-            onSendDeviceRequest={username => sendDeviceRequest(username, activePlayer.id)}
-            onRespondDeviceRequest={respondDeviceRequest}
-            onRemoveDeviceRequest={removeDeviceRequest}
-            onLinkToCloud={linkToCloud}
-            onUnlinkCloud={unlinkCloud}
-            onSyncProfile={() =>
-              syncProfileToCloud({
-                username: activePlayer.username,
-                displayName: getDisplayName(activePlayer),
-                selectedSkin: activePlayer.selectedSkin,
-                wins: activePlayer.wins,
-                highScore: activePlayer.highScore,
-              })
-            }
-            onSendRequest={sendFriendRequestByUsername}
-            onRespondRequest={respondToFriendRequest}
-            onRemoveRequest={removeFriendRequest}
-            onNotify={showNotification}
-          />
         )}
 
         {gameState === 'players' && (
@@ -2245,21 +2114,12 @@ export default function App() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => setGameState('friends')}
-                  className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Cloud className="w-3.5 h-3.5" />
-                  <span>Friends</span>
-                </button>
-                <button
-                  onClick={() => setGameState('menu')}
-                  className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
-                >
-                  Back to Lobby
-                </button>
-              </div>
+              <button
+                onClick={() => setGameState('menu')}
+                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                Back to Lobby
+              </button>
             </div>
 
             {/* Active Player Display Name & Username Editor */}
@@ -3298,11 +3158,11 @@ export default function App() {
       {gameState !== 'playing' && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-950/95 backdrop-blur-md border-t border-stone-800 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-950/95 backdrop-blur-md border-t border-stone-800 px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around"
         >
           <button
             onClick={() => setGameState('menu')}
-            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'menu' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3311,7 +3171,7 @@ export default function App() {
           </button>
           <button
             onClick={() => setGameState('players')}
-            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'players' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3319,22 +3179,8 @@ export default function App() {
             <span>Players</span>
           </button>
           <button
-            onClick={() => setGameState('friends')}
-            className={`relative flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
-              gameState === 'friends' ? 'text-yellow-400' : 'text-stone-400'
-            }`}
-          >
-            <Cloud className="w-5 h-5" />
-            <span>Friends</span>
-            {totalPendingFriendRequests > 0 && (
-              <span className="absolute -top-0.5 right-1 px-1 rounded-full bg-sky-400 text-stone-950 text-[9px] font-black leading-tight">
-                {totalPendingFriendRequests}
-              </span>
-            )}
-          </button>
-          <button
             onClick={() => setGameState('shop')}
-            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'shop' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3343,7 +3189,7 @@ export default function App() {
           </button>
           <button
             onClick={() => { setAdminPassError(null); setGameState('admin'); }}
-            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'admin' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
