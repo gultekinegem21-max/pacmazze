@@ -9,7 +9,7 @@ import {
   Play, Coins, ShoppingBag, Check, Lock,
   Search, ChevronLeft, ChevronRight, RotateCcw,
   Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck, BadgeCheck, Palette,
-  Upload, Image as ImageIcon
+  Upload, Image as ImageIcon, Settings, Smartphone
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
@@ -97,6 +97,28 @@ class SoundManager {
     osc.start();
     osc.stop(this.ctx.currentTime + 0.2);
   }
+
+  playTest(force: boolean = false) {
+    if (!this.enabled && !force) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    } catch (e) {}
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1046.50, this.ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.18);
+  }
 }
 
 const soundManager = new SoundManager();
@@ -174,6 +196,17 @@ function getDisplayName(player: Pick<PlayerProfile, 'displayName' | 'username'>)
   const cleanDisplay = typeof player.displayName === 'string' ? player.displayName.trim() : '';
   if (cleanDisplay) return cleanDisplay;
   return formatUsername(player.username).replace(/^@+/, '') || 'Player 1';
+}
+
+function containsAdminWord(text?: string | null): boolean {
+  if (!text) return false;
+  return /admin/i.test(text);
+}
+
+function canHaveAdminInName(
+  player?: Pick<PlayerProfile, 'hasCheckmark' | 'hasAdminSign'> | null
+): boolean {
+  return Boolean(player?.hasCheckmark || player?.hasAdminSign);
 }
 
 function PlayerNameWithBadges({
@@ -1264,7 +1297,14 @@ export default function App() {
     } catch (e) {}
     return 'arcade';
   });
-  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin'>('menu');
+  const [gameState, setGameState] = useState<'menu' | 'playing' | 'won' | 'shop' | 'players' | 'admin' | 'settings'>('menu');
+  const [prevGameState, setPrevGameState] = useState<'menu' | 'playing'>('menu');
+
+  const openSettings = useCallback(() => {
+    setPrevGameState(gameState === 'playing' ? 'playing' : 'menu');
+    setGameState('settings');
+  }, [gameState]);
+
   const [map, setMap] = useState<number[][]>(BASE_PACMAN_MAP);
   const [playerPos, setPlayerPos] = useState<Position>({ x: 9, y: 13 });
   const prevPlayerPosRef = useRef<Position>({ x: 9, y: 13 });
@@ -1285,7 +1325,23 @@ export default function App() {
     scoreRef.current = score;
   }, [score]);
   const [coinsEarnedThisRun, setCoinsEarnedThisRun] = useState<number>(0);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('pac_sound_enabled');
+      if (saved !== null) {
+        return saved === 'true';
+      }
+    } catch (e) {}
+    return true;
+  });
+
+  useEffect(() => {
+    soundManager.enabled = soundEnabled;
+    try {
+      localStorage.setItem('pac_sound_enabled', String(soundEnabled));
+    } catch (e) {}
+  }, [soundEnabled]);
+
   const [notification, setNotification] = useState<string | null>(null);
   const notificationTimerRef = useRef<number | null>(null);
 
@@ -1424,6 +1480,16 @@ export default function App() {
   ) => {
     if (!adminUnlocked) return;
     const target = players.find(p => p.id === targetId) || activePlayer;
+    const nextHasCheckmark = updates.hasCheckmark !== undefined ? Boolean(updates.hasCheckmark) : Boolean(target.hasCheckmark);
+    const nextHasAdminSign = updates.hasAdminSign !== undefined ? Boolean(updates.hasAdminSign) : Boolean(target.hasAdminSign);
+    const willHaveBadge = nextHasCheckmark || nextHasAdminSign;
+
+    if (!willHaveBadge && (containsAdminWord(target.username) || containsAdminWord(target.displayName))) {
+      soundManager.playKey();
+      showNotification(`Cannot remove badge: "${target.username}" contains 'admin'. Change name first.`);
+      return;
+    }
+
     setPlayers(prev =>
       prev.map(p => (p.id === target.id ? { ...p, ...updates } : p))
     );
@@ -1609,6 +1675,14 @@ export default function App() {
       showNotification('Please enter a username.');
       return false;
     }
+
+    const targetPlayer = players.find(p => p.id === playerId) || activePlayer;
+    if (!canHaveAdminInName(targetPlayer) && (containsAdminWord(cleanDisplay) || containsAdminWord(cleanBody))) {
+      soundManager.playKey();
+      showNotification("Only players with a Checkmark or ADMIN Sign can have 'admin' in their name.");
+      return false;
+    }
+
     const formatted = formatUsername(cleanBody);
     setPlayers(prev =>
       prev.map(p => (p.id === playerId ? { ...p, displayName: cleanDisplay, username: formatted } : p))
@@ -1621,6 +1695,13 @@ export default function App() {
   const createPlayer = (rawDisplayName: string, rawUsername: string) => {
     const cleanDisplay = rawDisplayName.trim().slice(0, 24);
     const cleanBody = rawUsername.trim().replace(/^@+/, '').trim();
+
+    if (containsAdminWord(cleanDisplay) || containsAdminWord(cleanBody)) {
+      soundManager.playKey();
+      showNotification("Only players with a Checkmark or ADMIN Sign can have 'admin' in their name.");
+      return;
+    }
+
     const fallbackLabel = `Player ${players.length + 1}`;
     const finalDisplay = cleanDisplay || cleanBody || fallbackLabel;
     const finalName = formatUsername(cleanBody || finalDisplay);
@@ -1634,6 +1715,8 @@ export default function App() {
       selectedSkin: 'skin_0',
       highScore: 0,
       wins: 0,
+      hasCheckmark: false,
+      hasAdminSign: false,
     };
     setPlayers(prev => [...prev, created]);
     setActivePlayerId(newId);
@@ -1778,7 +1861,13 @@ export default function App() {
     isPlaying: gameState === 'playing',
     canGoBack: gameState !== 'menu',
     onMove: (dx, dy) => movePlayerRef.current(dx, dy),
-    onBack: () => setGameState('menu'),
+    onBack: () => {
+      if (gameState === 'settings') {
+        setGameState(prevGameState === 'playing' ? 'playing' : 'menu');
+      } else {
+        setGameState('menu');
+      }
+    },
     onToggleSound: () => {
       setSoundEnabled(prev => {
         const next = !prev;
@@ -1797,7 +1886,9 @@ export default function App() {
       }
     },
     onBack: () => {
-      if (gameState !== 'menu') {
+      if (gameState === 'settings') {
+        setGameState(prevGameState === 'playing' ? 'playing' : 'menu');
+      } else if (gameState !== 'menu') {
         setGameState('menu');
       }
     },
@@ -1888,6 +1979,10 @@ export default function App() {
           <button onClick={() => setGameState('menu')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'menu' ? 'text-yellow-400' : ''}`}>Lobby</button>
           <button onClick={() => setGameState('players')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'players' ? 'text-yellow-400' : ''}`}>Players ({players.length})</button>
           <button onClick={() => setGameState('shop')} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 ${gameState === 'shop' ? 'text-yellow-400' : ''}`}>Shop ({SKINS.length})</button>
+          <button onClick={openSettings} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === 'settings' ? 'text-yellow-400' : ''}`}>
+            <Settings className="w-3.5 h-3.5" />
+            <span>Settings</span>
+          </button>
           <button onClick={() => { setAdminPassError(null); setGameState('admin'); }} className={`hover:text-yellow-400 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${gameState === 'admin' ? 'text-yellow-400' : ''}`}>
             <Shield className="w-3.5 h-3.5" />
             <span>Admin</span>
@@ -1918,11 +2013,29 @@ export default function App() {
               const next = !soundEnabled;
               setSoundEnabled(next);
               soundManager.enabled = next;
+              if (next) {
+                soundManager.playTest(true);
+              }
+              showNotification(next ? 'Sound opened (enabled)!' : 'Sound closed (muted)!');
             }} 
-            className="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300"
+            className="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 transition-colors"
+            title={soundEnabled ? 'Sound is Open (Click to Close)' : 'Sound is Closed (Click to Open)'}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4 text-yellow-400" /> : <VolumeX className="w-4 h-4 text-stone-500" />}
           </button>
+
+          <button
+            onClick={openSettings}
+            className={`p-2.5 rounded-xl transition-colors ${
+              gameState === 'settings'
+                ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/40'
+                : 'bg-stone-800 hover:bg-stone-700 text-stone-300'
+            }`}
+            title="Settings (Sound & Controls)"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+
           {gameState === 'playing' && (
             <button 
               onClick={() => setGameState('menu')}
@@ -1976,7 +2089,11 @@ export default function App() {
                           autoFocus
                           onChange={e => setDisplayNameDraft(e.target.value)}
                           placeholder="Display name (no @ needed)"
-                          className="w-full max-w-[190px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                          className={`w-full max-w-[190px] bg-stone-900 border rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none ${
+                            !canHaveAdminInName(activePlayer) && containsAdminWord(displayNameDraft)
+                              ? 'border-amber-400 focus:border-amber-400'
+                              : 'border-stone-700 focus:border-yellow-400'
+                          }`}
                         />
                         <input
                           type="text"
@@ -1985,9 +2102,20 @@ export default function App() {
                           onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
                           onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
                           placeholder="Enter @username"
-                          className="w-full max-w-[170px] bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                          className={`w-full max-w-[170px] bg-stone-900 border rounded-lg px-2.5 py-1 text-xs text-stone-100 focus:outline-none ${
+                            !canHaveAdminInName(activePlayer) && containsAdminWord(usernameDraft)
+                              ? 'border-amber-400 focus:border-amber-400'
+                              : 'border-stone-700 focus:border-yellow-400'
+                          }`}
                         />
                       </div>
+                      {!canHaveAdminInName(activePlayer) &&
+                        (containsAdminWord(displayNameDraft) || containsAdminWord(usernameDraft)) && (
+                          <div className="text-[11px] text-amber-400 font-semibold flex items-center gap-1">
+                            <Shield className="w-3 h-3 text-amber-400 shrink-0" />
+                            <span>Requires Checkmark or ADMIN Sign to use &apos;admin&apos;</span>
+                          </div>
+                        )}
                       <div className="flex items-center gap-2">
                         <button
                           type="submit"
@@ -2094,6 +2222,13 @@ export default function App() {
                   <ShoppingBag className="w-5 h-5 text-yellow-400" />
                   <span>Shop ({SKINS.length})</span>
                 </button>
+                <button
+                  onClick={openSettings}
+                  className="px-4 py-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold rounded-2xl transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                >
+                  <Settings className="w-5 h-5 text-yellow-400" />
+                  <span>Settings</span>
+                </button>
               </div>
               <PWAInstallButton variant="lobby" />
             </div>
@@ -2114,12 +2249,14 @@ export default function App() {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setGameState('menu')}
-                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                Back to Lobby
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setGameState('menu')}
+                  className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
+                >
+                  Back to Lobby
+                </button>
+              </div>
             </div>
 
             {/* Active Player Display Name & Username Editor */}
@@ -2163,7 +2300,11 @@ export default function App() {
                       maxLength={24}
                       onChange={e => setDisplayNameDraft(e.target.value)}
                       placeholder="Enter display name..."
-                      className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                      className={`w-full bg-stone-900 border rounded-xl px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none transition-colors ${
+                        !canHaveAdminInName(activePlayer) && containsAdminWord(displayNameDraft)
+                          ? 'border-amber-400 focus:border-amber-400'
+                          : 'border-stone-800 focus:border-yellow-400'
+                      }`}
                     />
                   </div>
                   <div className="space-y-1">
@@ -2179,11 +2320,22 @@ export default function App() {
                         onKeyDown={e => handleUsernameInputKeyDown(e, setUsernameDraft)}
                         onChange={e => handleUsernameInputChange(e, setUsernameDraft)}
                         placeholder="Enter your @username..."
-                        className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                        className={`w-full bg-stone-900 border rounded-xl pl-10 pr-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none transition-colors ${
+                          !canHaveAdminInName(activePlayer) && containsAdminWord(usernameDraft)
+                            ? 'border-amber-400 focus:border-amber-400'
+                            : 'border-stone-800 focus:border-yellow-400'
+                        }`}
                       />
                     </div>
                   </div>
                 </div>
+                {!canHaveAdminInName(activePlayer) &&
+                  (containsAdminWord(displayNameDraft) || containsAdminWord(usernameDraft)) && (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Only players with a Verified Checkmark or ADMIN Sign can have &apos;admin&apos; in their name.</span>
+                    </div>
+                  )}
                 <button
                   type="submit"
                   className="px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-xl text-sm whitespace-nowrap shrink-0"
@@ -2239,7 +2391,11 @@ export default function App() {
                                   autoFocus
                                   onChange={e => setEditingPlayerDisplayName(e.target.value)}
                                   placeholder="Display name"
-                                  className="w-32 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400 block"
+                                  className={`w-32 bg-stone-900 border rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none block ${
+                                    !canHaveAdminInName(player) && containsAdminWord(editingPlayerDisplayName)
+                                      ? 'border-amber-400 focus:border-amber-400'
+                                      : 'border-stone-700 focus:border-yellow-400'
+                                  }`}
                                 />
                                 <div className="flex items-center gap-1.5">
                                   <input
@@ -2248,7 +2404,11 @@ export default function App() {
                                     maxLength={25}
                                     onKeyDown={e => handleUsernameInputKeyDown(e, setEditingPlayerName)}
                                     onChange={e => handleUsernameInputChange(e, setEditingPlayerName)}
-                                    className="w-28 bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none focus:border-yellow-400"
+                                    className={`w-28 bg-stone-900 border rounded-lg px-2 py-1 text-xs text-stone-100 focus:outline-none ${
+                                      !canHaveAdminInName(player) && containsAdminWord(editingPlayerName)
+                                        ? 'border-amber-400 focus:border-amber-400'
+                                        : 'border-stone-700 focus:border-yellow-400'
+                                    }`}
                                   />
                                   <button
                                     type="submit"
@@ -2257,6 +2417,12 @@ export default function App() {
                                     Save
                                   </button>
                                 </div>
+                                {!canHaveAdminInName(player) &&
+                                  (containsAdminWord(editingPlayerDisplayName) || containsAdminWord(editingPlayerName)) && (
+                                    <p className="text-[10px] text-amber-400 font-semibold">
+                                      Requires Checkmark or ADMIN Sign
+                                    </p>
+                                  )}
                               </form>
                             ) : (
                               <div className="font-bold text-sm text-stone-100">
@@ -2336,7 +2502,11 @@ export default function App() {
                   maxLength={24}
                   onChange={e => setNewPlayerDisplayName(e.target.value)}
                   placeholder={`Display name (no @ needed, e.g. Player ${players.length + 1})`}
-                  className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                  className={`flex-1 bg-stone-950 border rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none transition-colors ${
+                    containsAdminWord(newPlayerDisplayName)
+                      ? 'border-amber-400 focus:border-amber-400'
+                      : 'border-stone-800 focus:border-yellow-400'
+                  }`}
                 />
                 <input
                   type="text"
@@ -2345,7 +2515,11 @@ export default function App() {
                   onKeyDown={e => handleUsernameInputKeyDown(e, setNewPlayerName)}
                   onChange={e => handleUsernameInputChange(e, setNewPlayerName)}
                   placeholder={`@username (e.g. @Player ${players.length + 1})`}
-                  className="sm:w-52 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-yellow-400 transition-colors"
+                  className={`sm:w-52 bg-stone-950 border rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none transition-colors ${
+                    containsAdminWord(newPlayerName)
+                      ? 'border-amber-400 focus:border-amber-400'
+                      : 'border-stone-800 focus:border-yellow-400'
+                  }`}
                 />
                 <button
                   type="submit"
@@ -2355,6 +2529,12 @@ export default function App() {
                   <span>Create Player</span>
                 </button>
               </div>
+              {(containsAdminWord(newPlayerDisplayName) || containsAdminWord(newPlayerName)) && (
+                <p className="text-xs text-amber-400 font-semibold flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cannot use &apos;admin&apos; on new profiles. Only players granted a Checkmark or ADMIN Sign can use &apos;admin&apos;.</span>
+                </p>
+              )}
             </form>
           </div>
         )}
@@ -2880,6 +3060,10 @@ export default function App() {
                         </button>
                       )}
                     </div>
+
+                    <p className="text-[11px] text-stone-400 pt-1 leading-relaxed">
+                      <span className="text-stone-300 font-semibold">Admin Name Privilege:</span> Players with a Verified Checkmark, ADMIN Sign, or both are permitted to use &quot;admin&quot; in their username and display name.
+                    </p>
                   </div>
 
                   {/* Special Themes Mode */}
@@ -3149,6 +3333,225 @@ export default function App() {
             </div>
           );
         })()}
+
+        {gameState === 'settings' && (
+          <div className="w-full max-w-2xl bg-stone-900/90 border border-stone-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-stone-800/80 pb-5">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-yellow-400 to-amber-600 flex items-center justify-center shadow-lg">
+                  <Settings className="w-6 h-6 text-stone-950" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black tracking-tight text-stone-100">Settings</h2>
+                  <p className="text-xs sm:text-sm text-stone-400">Audio preferences, sound controls & gameplay settings</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setGameState(prevGameState === 'playing' ? 'playing' : 'menu')}
+                className="px-3.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold transition-colors"
+              >
+                {prevGameState === 'playing' ? 'Resume Game' : 'Back to Lobby'}
+              </button>
+            </div>
+
+            {/* Sound & Audio Master Box */}
+            <div className="bg-stone-950/70 border border-stone-800/90 rounded-2xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-yellow-400 flex items-center gap-2">
+                    <Volume2 className="w-4 h-4" />
+                    <span>Sound & Audio Effects</span>
+                  </div>
+                  <p className="text-xs text-stone-400 mt-0.5">Control game sounds, pellet munching, key pickups, and win fanfares</p>
+                </div>
+                {/* Current Sound Status Badge */}
+                <div className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border ${
+                  soundEnabled
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                }`}>
+                  <span className={`w-2 h-2 rounded-full ${soundEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
+                  <span>{soundEnabled ? 'Sound is OPEN (Enabled)' : 'Sound is CLOSED (Muted)'}</span>
+                </div>
+              </div>
+
+              {/* Primary Dual Open / Close Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {/* Open Sound Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSoundEnabled(true);
+                    soundManager.enabled = true;
+                    soundManager.playTest(true);
+                    showNotification('Sound opened! Audio effects enabled.');
+                  }}
+                  className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group ${
+                    soundEnabled
+                      ? 'bg-emerald-950/30 border-emerald-500/50 shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-500/40'
+                      : 'bg-stone-900 hover:bg-stone-850 border-stone-800 text-stone-400 hover:border-stone-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
+                        soundEnabled ? 'bg-emerald-500 text-stone-950 shadow-md' : 'bg-stone-800 text-stone-300'
+                      }`}>
+                        <Volume2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className={`text-sm font-extrabold flex items-center gap-1.5 ${soundEnabled ? 'text-emerald-300' : 'text-stone-200'}`}>
+                          <span>Open Sound</span>
+                          {soundEnabled && <Check className="w-4 h-4 text-emerald-400" />}
+                        </div>
+                        <div className="text-[11px] text-stone-400 mt-0.5">Turn sound ON with chimes & effects</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-3 text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                    <span className={`w-1.5 h-1.5 rounded-full ${soundEnabled ? 'bg-emerald-400' : 'bg-stone-600'}`} />
+                    <span>{soundEnabled ? 'Currently active' : 'Click to open sound'}</span>
+                  </div>
+                </button>
+
+                {/* Close Sound Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSoundEnabled(false);
+                    soundManager.enabled = false;
+                    showNotification('Sound closed! Audio is now muted.');
+                  }}
+                  className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group ${
+                    !soundEnabled
+                      ? 'bg-rose-950/30 border-rose-500/50 shadow-lg shadow-rose-950/40 ring-1 ring-rose-500/40'
+                      : 'bg-stone-900 hover:bg-stone-850 border-stone-800 text-stone-400 hover:border-stone-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
+                        !soundEnabled ? 'bg-rose-500 text-white shadow-md' : 'bg-stone-800 text-stone-300'
+                      }`}>
+                        <VolumeX className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className={`text-sm font-extrabold flex items-center gap-1.5 ${!soundEnabled ? 'text-rose-300' : 'text-stone-200'}`}>
+                          <span>Close Sound</span>
+                          {!soundEnabled && <Check className="w-4 h-4 text-rose-400" />}
+                        </div>
+                        <div className="text-[11px] text-stone-400 mt-0.5">Mute audio completely</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-3 text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                    <span className={`w-1.5 h-1.5 rounded-full ${!soundEnabled ? 'bg-rose-400' : 'bg-stone-600'}`} />
+                    <span>{!soundEnabled ? 'Currently muted' : 'Click to close sound'}</span>
+                  </div>
+                </button>
+              </div>
+
+              {/* Sound Test & Quick Toggle Row */}
+              <div className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-stone-300 font-semibold">Audio Test:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!soundEnabled) {
+                        showNotification('Sound is currently closed. Click "Open Sound" first to hear audio!');
+                      } else {
+                        soundManager.playTest();
+                        showNotification('Playing test chime...');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-yellow-400 border border-stone-700 font-bold transition-colors flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Play Sound Test</span>
+                  </button>
+                </div>
+                <div className="text-[11px] text-stone-400">
+                  Keyboard shortcut: Press <span className="px-1.5 py-0.5 rounded bg-stone-800 border border-stone-700 text-stone-200 font-mono">M</span> anytime to toggle
+                </div>
+              </div>
+            </div>
+
+            {/* Controls & Input Reference */}
+            <div className="bg-stone-950/70 border border-stone-800/90 rounded-2xl p-5 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                <Smartphone className="w-4 h-4" />
+                <span>Controls & Playability</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 bg-stone-900/60 border border-stone-800/60 rounded-xl">
+                  <div className="font-bold text-stone-200 mb-1">Keyboard</div>
+                  <div className="text-stone-400 text-[11px] space-y-0.5">
+                    <div>• <span className="text-stone-300 font-mono">W A S D</span> or Arrow keys to move</div>
+                    <div>• <span className="text-stone-300 font-mono">M</span> toggle sound</div>
+                    <div>• <span className="text-stone-300 font-mono">Esc</span> return to menu</div>
+                  </div>
+                </div>
+                <div className="p-3 bg-stone-900/60 border border-stone-800/60 rounded-xl">
+                  <div className="font-bold text-stone-200 mb-1">Gamepad / Controller</div>
+                  <div className="text-stone-400 text-[11px] space-y-0.5">
+                    <div>• D-Pad / Thumbstick to move</div>
+                    <div>• (A) Confirm / Start</div>
+                    <div>• (B) Back / Menu</div>
+                    <div>• Rumble haptics enabled</div>
+                  </div>
+                </div>
+                <div className="p-3 bg-stone-900/60 border border-stone-800/60 rounded-xl">
+                  <div className="font-bold text-stone-200 mb-1">Touch & Mobile</div>
+                  <div className="text-stone-400 text-[11px] space-y-0.5">
+                    <div>• Swipe in maze to turn</div>
+                    <div>• Bottom navigation tabs</div>
+                    <div>• Haptic vibration supported</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="flex flex-wrap sm:flex-nowrap gap-3 pt-2">
+              {prevGameState === 'playing' ? (
+                <>
+                  <button
+                    onClick={() => setGameState('playing')}
+                    className="flex-1 py-3.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-extrabold rounded-2xl shadow-xl text-sm flex items-center justify-center gap-2 transition-all"
+                  >
+                    <Play className="w-4 h-4 fill-stone-950" />
+                    <span>Resume Game</span>
+                  </button>
+                  <button
+                    onClick={() => setGameState('menu')}
+                    className="px-6 py-3.5 bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold rounded-2xl transition-all text-sm"
+                  >
+                    Back to Lobby
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setGameState('menu')}
+                    className="flex-1 py-3.5 bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold rounded-2xl transition-all text-sm flex items-center justify-center gap-2"
+                  >
+                    <Compass className="w-4 h-4 text-yellow-400" />
+                    <span>Back to Lobby</span>
+                  </button>
+                  <button
+                    onClick={initGame}
+                    className="flex-1 py-3.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-extrabold rounded-2xl shadow-xl text-sm flex items-center justify-center gap-2 transition-all"
+                  >
+                    <Play className="w-4 h-4 fill-stone-950" />
+                    <span>Start Game</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       <footer className={`relative z-10 py-5 text-center text-xs font-semibold tracking-wider text-stone-400 border-t border-stone-800/60 ${gameState !== 'playing' ? 'pb-24 md:pb-5' : ''}`}>
@@ -3158,11 +3561,11 @@ export default function App() {
       {gameState !== 'playing' && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-950/95 backdrop-blur-md border-t border-stone-800 px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-950/95 backdrop-blur-md border-t border-stone-800 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around"
         >
           <button
             onClick={() => setGameState('menu')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'menu' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3171,7 +3574,7 @@ export default function App() {
           </button>
           <button
             onClick={() => setGameState('players')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'players' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3180,7 +3583,7 @@ export default function App() {
           </button>
           <button
             onClick={() => setGameState('shop')}
-            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'shop' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
@@ -3188,8 +3591,17 @@ export default function App() {
             <span>Shop</span>
           </button>
           <button
+            onClick={openSettings}
+            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+              gameState === 'settings' ? 'text-yellow-400' : 'text-stone-400'
+            }`}
+          >
+            <Settings className="w-5 h-5" />
+            <span>Settings</span>
+          </button>
+          <button
             onClick={() => { setAdminPassError(null); setGameState('admin'); }}
-            className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+            className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
               gameState === 'admin' ? 'text-yellow-400' : 'text-stone-400'
             }`}
           >
