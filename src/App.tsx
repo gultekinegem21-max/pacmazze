@@ -545,131 +545,116 @@ const EXTRA_SKINS: Skin[] = (() => {
   return result;
 })();
 
-const WAVE2_CATEGORY_POOLS: Record<SkinCategory, { prefixes: string[]; nouns: { label: string; emoji: string }[] }> = {
-  creatures: {
-    prefixes: ['Neon', 'Phantom', 'Stealth', 'Lunar', 'Apex', 'Cobalt', 'Solar', 'Bionic', 'Feral', 'Royal'],
-    nouns: [
-      { label: 'Bat', emoji: '🦇' },
-      { label: 'Gorilla', emoji: '🦍' },
-      { label: 'Leopard', emoji: '🐆' },
-      { label: 'Cobra', emoji: '🐍' },
-      { label: 'Crocodile', emoji: '🐊' },
-      { label: 'Peacock', emoji: '🦚' },
-      { label: 'Parrot', emoji: '🦜' },
-      { label: 'Swan', emoji: '🦢' },
-      { label: 'Badger', emoji: '🦡' },
-      { label: 'Kraken', emoji: '🐙' },
-      { label: 'Pegasus', emoji: '🦄' },
-      { label: 'Leviathan', emoji: '🐋' },
-    ],
-  },
-  scifi: {
-    prefixes: ['Chrono', 'Nova', 'Warp', 'Vortex', 'Vector', 'Pulse', 'Zero-G', 'Ion', 'Matrix', 'Holo'],
-    nouns: [
-      { label: 'Starship', emoji: '🚀' },
-      { label: 'Probe', emoji: '🛰️' },
-      { label: 'Meteor', emoji: '☄️' },
-      { label: 'Beacon', emoji: '🚨' },
-      { label: 'Core', emoji: '⚛️' },
-      { label: 'Magnet', emoji: '🧲' },
-      { label: 'Telescope', emoji: '🔭' },
-      { label: 'Circuit', emoji: '🧩' },
-      { label: 'Reactor', emoji: '☢️' },
-      { label: 'Jetpack', emoji: '🎒' },
-      { label: 'NavCom', emoji: '🧭' },
-      { label: 'Signal', emoji: '📶' },
-    ],
-  },
-  food: {
-    prefixes: ['Caramel', 'Matcha', 'Velvet', 'Chili', 'Crunchy', 'Sugar', 'Maple', 'Truffle', 'Citrus', 'Double'],
-    nouns: [
-      { label: 'Pancakes', emoji: '🥞' },
-      { label: 'Gelato', emoji: '🍦' },
-      { label: 'Bagel', emoji: '🥯' },
-      { label: 'Burrito', emoji: '🌯' },
-      { label: 'Dumpling', emoji: '🥟' },
-      { label: 'Bento', emoji: '🍱' },
-      { label: 'Cookie', emoji: '🍪' },
-      { label: 'Pie', emoji: '🥧' },
-      { label: 'Shortcake', emoji: '🍰' },
-      { label: 'Popcorn', emoji: '🍿' },
-      { label: 'Pineapple', emoji: '🍍' },
-      { label: 'Strawberry', emoji: '🍓' },
-    ],
-  },
-  fantasy: {
-    prefixes: ['Mythic', 'Astral', 'Eldritch', 'Radiant', 'Frostbound', 'Infernal', 'Phantom', 'Sovereign', 'Verdant', 'Eternal'],
-    nouns: [
-      { label: 'Emberbird', emoji: '🐦‍🔥' },
-      { label: 'Scepter', emoji: '🪄' },
-      { label: 'Amulet', emoji: '🧿' },
-      { label: 'Aegis', emoji: '🛡️' },
-      { label: 'Gauntlet', emoji: '🧤' },
-      { label: 'Lantern', emoji: '🏮' },
-      { label: 'Hourglass', emoji: '⏳' },
-      { label: 'MasterKey', emoji: '🗝️' },
-      { label: 'Gemstone', emoji: '💎' },
-      { label: 'DragonEgg', emoji: '🥚' },
-      { label: 'Oni', emoji: '👺' },
-      { label: 'Sprite', emoji: '🧚' },
-    ],
-  },
-  nature: {
-    prefixes: ['Aurora', 'Tidal', 'Solar', 'Canyon', 'Monsoon', 'Ember', 'Horizon', 'Alpine', 'Dewdrop', 'Comet'],
-    nouns: [
-      { label: 'Sunflower', emoji: '🌻' },
-      { label: 'Hibiscus', emoji: '🌺' },
-      { label: 'Blossom', emoji: '🌸' },
-      { label: 'Pine', emoji: '🌲' },
-      { label: 'Palm', emoji: '🌴' },
-      { label: 'Volcano', emoji: '🌋' },
-      { label: 'Rainbow', emoji: '🌈' },
-      { label: 'Tempest', emoji: '🌪️' },
-      { label: 'Thunder', emoji: '🌩️' },
-      { label: 'Crescent', emoji: '🌙' },
-      { label: 'Solstice', emoji: '☀️' },
-      { label: 'Shamrock', emoji: '🍀' },
-    ],
-  },
+const WAVE3_PREFIXES = [
+  'Mega', 'Hyper', 'Ultra', 'Super', 'Epic', 'Legendary', 'Cosmic', 'Solar', 'Lunar', 'Astral',
+  'Quantum', 'Plasma', 'Vortex', 'Neon', 'Cyber', 'Matrix', 'Chrome', 'Titan', 'Apex', 'Prime',
+  'Shadow', 'Ghost', 'Phantom', 'Void', 'Abyssal', 'Ethereal', 'Mystic', 'Arcane', 'Runic', 'Sacred',
+  'Golden', 'Silver', 'Bronze', 'Ruby', 'Sapphire', 'Emerald', 'Diamond', 'Crystal', 'Prism', 'Aura',
+  'Blazing', 'Inferno', 'Volcanic', 'Frost', 'Glacial', 'Arctic', 'Storm', 'Thunder', 'Lightning', 'Tempest',
+  'Tidal', 'Oceanic', 'Abyss', 'Verdant', 'Sylvan', 'Wild', 'Feral', 'Savage', 'Ancient', 'Primeval'
+];
+
+const WAVE3_NOUNS: Record<SkinCategory, { label: string; emoji: string }[]> = {
+  creatures: [
+    { label: 'Dragon', emoji: '🐉' }, { label: 'Phoenix', emoji: '🐦‍🔥' }, { label: 'Tiger', emoji: '🐯' }, { label: 'Lion', emoji: '🦁' },
+    { label: 'Wolf', emoji: '🐺' }, { label: 'Fox', emoji: '🦊' }, { label: 'Bear', emoji: '🐻' }, { label: 'Panda', emoji: '🐼' },
+    { label: 'Koala', emoji: '🐨' }, { label: 'Unicorn', emoji: '🦄' }, { label: 'Pegasus', emoji: '🐎' }, { label: 'Griffin', emoji: '🦅' },
+    { label: 'Kraken', emoji: '🐙' }, { label: 'Shark', emoji: '🦈' }, { label: 'Whale', emoji: '🐳' }, { label: 'Dolphin', emoji: '🐬' },
+    { label: 'Eagle', emoji: '🦅' }, { label: 'Owl', emoji: '🦉' }, { label: 'Falcon', emoji: '🦅' }, { label: 'Hawk', emoji: '🦅' },
+    { label: 'Panther', emoji: '🐆' }, { label: 'Cheetah', emoji: '🐆' }, { label: 'Viper', emoji: '🐍' }, { label: 'Cobra', emoji: '🐍' },
+    { label: 'Scorpion', emoji: '🦂' }, { label: 'Spider', emoji: '🕷️' }, { label: 'Turtle', emoji: '🐢' }, { label: 'Crocodile', emoji: '🐊' },
+    { label: 'Rhinoceros', emoji: '🦏' }, { label: 'Hippopotamus', emoji: '🦛' }, { label: 'Elephant', emoji: '🐘' }, { label: 'Gorilla', emoji: '🦍' },
+    { label: 'Baboon', emoji: '🐒' }, { label: 'Badger', emoji: '🦡' }, { label: 'Hedgehog', emoji: '🦔' }, { label: 'Otter', emoji: '🦦' },
+    { label: 'Beaver', emoji: '🦫' }, { label: 'Sloth', emoji: '🦥' }, { label: 'Flamingo', emoji: '🦩' }, { label: 'Peacock', emoji: '🦚' }
+  ],
+  scifi: [
+    { label: 'Starship', emoji: '🚀' }, { label: 'Saucer', emoji: '🛸' }, { label: 'Satellite', emoji: '🛰️' }, { label: 'Robot', emoji: '🤖' },
+    { label: 'Cyborg', emoji: '🦾' }, { label: 'Android', emoji: '👾' }, { label: 'Comet', emoji: '☄️' }, { label: 'Planet', emoji: '🪐' },
+    { label: 'Galaxy', emoji: '🌌' }, { label: 'Atom', emoji: '⚛️' }, { label: 'Reactor', emoji: '☢️' }, { label: 'Biohazard', emoji: '☣️' },
+    { label: 'Magnet', emoji: '🧲' }, { label: 'Telescope', emoji: '🔭' }, { label: 'Microscope', emoji: '🔬' }, { label: 'Battery', emoji: '🔋' },
+    { label: 'Plug', emoji: '🔌' }, { label: 'Bulb', emoji: '💡' }, { label: 'Flashlight', emoji: '🔦' }, { label: 'Candle', emoji: '🕯️' },
+    { label: 'Wrench', emoji: '🔧' }, { label: 'Hammer', emoji: '🔨' }, { label: 'Gear', emoji: '⚙️' }, { label: 'Nut', emoji: '🔩' },
+    { label: 'Shield', emoji: '🛡️' }, { label: 'Sword', emoji: '⚔️' }, { label: 'Bow', emoji: '🏹' }, { label: 'Potion', emoji: '🧪' },
+    { label: 'Flask', emoji: '🧫' }, { label: 'Dna', emoji: '🧬' }, { label: 'Satellite', emoji: '📡' }, { label: 'Floppy', emoji: '💾' },
+    { label: 'CD', emoji: '💿' }, { label: 'DVD', emoji: '📀' }, { label: 'Computer', emoji: '💻' }, { label: 'Phone', emoji: '📱' },
+    { label: 'Keyboard', emoji: '⌨️' }, { label: 'Printer', emoji: '🖨️' }, { label: 'Mouse', emoji: '🖱️' }, { label: 'Joystick', emoji: '🕹️' }
+  ],
+  food: [
+    { label: 'Pizza', emoji: '🍕' }, { label: 'Burger', emoji: '🍔' }, { label: 'Hotdog', emoji: '🌭' }, { label: 'Taco', emoji: '🌮' },
+    { label: 'Burrito', emoji: '🌯' }, { label: 'Fries', emoji: '🍟' }, { label: 'Donut', emoji: '🍩' }, { label: 'Cookie', emoji: '🍪' },
+    { label: 'Cake', emoji: '🎂' }, { label: 'Cupcake', emoji: '🧁' }, { label: 'Pie', emoji: '🥧' }, { label: 'Icecream', emoji: '🍦' },
+    { label: 'Candy', emoji: '🍬' }, { label: 'Lollipop', emoji: '🍭' }, { label: 'Chocolate', emoji: '🍫' }, { label: 'Popcorn', emoji: '🍿' },
+    { label: 'Dumpling', emoji: '🥟' }, { label: 'Sushi', emoji: '🍣' }, { label: 'Ramen', emoji: '🍜' }, { label: 'Spaghetti', emoji: '🍝' },
+    { label: 'Curry', emoji: '🍛' }, { label: 'Bento', emoji: '🍱' }, { label: 'Rice', emoji: '🍚' }, { label: 'Bread', emoji: '🍞' },
+    { label: 'Croissant', emoji: '🥐' }, { label: 'Bagel', emoji: '🥯' }, { label: 'Pancakes', emoji: '🥞' }, { label: 'Waffle', emoji: '🧇' },
+    { label: 'Cheese', emoji: '🧀' }, { label: 'Egg', emoji: '🥚' }, { label: 'Steak', emoji: '🥩' }, { label: 'Bacon', emoji: '🥓' },
+    { label: 'Apple', emoji: '🍎' }, { label: 'Banana', emoji: '🍌' }, { label: 'Grapes', emoji: '🍇' }, { label: 'Strawberry', emoji: '🍓' },
+    { label: 'Pineapple', emoji: '🍍' }, { label: 'Watermelon', emoji: '🍉' }, { label: 'Peach', emoji: '🍑' }, { label: 'Cherries', emoji: '🍒' }
+  ],
+  fantasy: [
+    { label: 'Crown', emoji: '👑' }, { label: 'Gem', emoji: '💎' }, { label: 'Crystal', emoji: '🔮' }, { label: 'Ring', emoji: '💍' },
+    { label: 'Trophy', emoji: '🏆' }, { label: 'Medal', emoji: '🥇' }, { label: 'Scroll', emoji: '📜' }, { label: 'Book', emoji: '📖' },
+    { label: 'Lantern', emoji: '🏮' }, { label: 'Lamp', emoji: '🛋️' }, { label: 'Key', emoji: '🔑' }, { label: 'Lock', emoji: '🔒' },
+    { label: 'Castle', emoji: '🏰' }, { label: 'Tent', emoji: '⛺' }, { label: 'Bridge', emoji: '🌉' }, { label: 'Mountain', emoji: '⛰️' },
+    { label: 'Volcano', emoji: '🌋' }, { label: 'Island', emoji: '🏝️' }, { label: 'Desert', emoji: '🏜️' }, { label: 'Island', emoji: '🏝️' },
+    { label: 'Wizard', emoji: '🧙' }, { label: 'Fairy', emoji: '🧚' }, { label: 'Vampire', emoji: '🧛' }, { label: 'Mermaid', emoji: '🧜' },
+    { label: 'Genie', emoji: '🧞' }, { label: 'Zombie', emoji: '🧟' }, { label: 'Ghost', emoji: '👻' }, { label: 'Alien', emoji: '👽' },
+    { label: 'Robot', emoji: '🤖' }, { label: 'Cat', emoji: '🐱' }, { label: 'Dragon', emoji: '🐉' }, { label: 'Skull', emoji: '💀' },
+    { label: 'Mask', emoji: '🎭' }, { label: 'Artist', emoji: '🎨' }, { label: 'Clapper', emoji: '🎬' }, { label: 'Mic', emoji: '🎤' },
+    { label: 'Headphones', emoji: '🎧' }, { label: 'Guitar', emoji: '🎸' }, { label: 'Trumpet', emoji: '🎺' }, { label: 'Drum', emoji: '🥁' }
+  ],
+  nature: [
+    { label: 'Sunflower', emoji: '🌻' }, { label: 'Lotus', emoji: '🪷' }, { label: 'Rose', emoji: '🌹' }, { label: 'Tulip', emoji: '🌷' },
+    { label: 'Blossom', emoji: '🌸' }, { label: 'Hibiscus', emoji: '🌺' }, { label: 'Cactus', emoji: '🌵' }, { label: 'Palm', emoji: '🌴' },
+    { label: 'Tree', emoji: '🌲' }, { label: 'Seedling', emoji: '🌱' }, { label: 'Herb', emoji: '🌿' }, { label: 'Shamrock', emoji: '🍀' },
+    { label: 'Maple', emoji: '🍁' }, { label: 'Fallen', emoji: '🍂' }, { label: 'Leaves', emoji: '🍃' }, { label: 'Mushroom', emoji: '🍄' },
+    { label: 'Wave', emoji: '🌊' }, { label: 'Drop', emoji: '💧' }, { label: 'Fire', emoji: '🔥' }, { label: 'Sparkle', emoji: '✨' },
+    { label: 'Star', emoji: '⭐' }, { label: 'Sun', emoji: '☀️' }, { label: 'Moon', emoji: '🌙' }, { label: 'Cloud', emoji: '☁️' },
+    { label: 'Rainbow', emoji: '🌈' }, { label: 'Umbrella', emoji: '☂️' }, { label: 'Snowflake', emoji: '❄️' }, { label: 'Snowman', emoji: '⛄' },
+    { label: 'Cyclone', emoji: '🌀' }, { label: 'Fog', emoji: '🌫️' }, { label: 'Breeze', emoji: '🍃' }, { label: 'Meteor', emoji: '🌠' },
+    { label: 'Honey', emoji: '🍯' }, { label: 'Bee', emoji: '🐝' }, { label: 'Butterfly', emoji: '🦋' }, { label: 'Bug', emoji: '🐛' },
+    { label: 'Ant', emoji: '🐜' }, { label: 'Ladybug', emoji: '🐞' }, { label: 'Cricket', emoji: '🦗' }, { label: 'Snail', emoji: '🐌' }
+  ]
 };
 
 const WAVE2_SKINS: Skin[] = (() => {
   const result: Skin[] = [];
   const categories: SkinCategory[] = ['creatures', 'scifi', 'food', 'fantasy', 'nature'];
-  let idx = 55 + EXTRA_SKINS.length; // 555 .. 1154 (600 characters)
+  let idx = 55 + EXTRA_SKINS.length; // starts after base & extra skins
+
+  // Target exactly 5,000 total unique characters across categories (1000 per category)
+  // Since 60 prefixes * 40 nouns = 2400 per category, we slice to 1000 per category (5000 total)
+  const targetPerCategory = 1000;
 
   for (const category of categories) {
-    const pool = WAVE2_CATEGORY_POOLS[category];
-    for (let p = 0; p < pool.prefixes.length; p++) {
-      for (let n = 0; n < pool.nouns.length; n++) {
-        const localIndex = result.length;
-        const tierSlot = (p * pool.nouns.length + n) % 10;
+    const nouns = WAVE3_NOUNS[category];
+    let catCount = 0;
+    for (let p = 0; p < WAVE3_PREFIXES.length && catCount < targetPerCategory; p++) {
+      for (let n = 0; n < nouns.length && catCount < targetPerCategory; n++) {
+        const globalIndex = result.length;
+        // Distribute price between 50 and 5,000 PAC
+        // Every 200 items steps up rarity tier
+        let price = 50 + Math.floor((globalIndex / 5000) * 4950);
+        // Ensure price is strictly between 50 and 5000
+        price = Math.max(50, Math.min(5000, Math.round(price / 10) * 10));
+
         let rarity: SkinRarity = 'Common';
-        let price = 100;
-        if (tierSlot <= 3) {
-          rarity = 'Common';
-          price = 50 + ((localIndex % 6) * 50); // 50 .. 300
-        } else if (tierSlot <= 6) {
-          rarity = 'Rare';
-          price = 350 + ((localIndex % 6) * 100); // 350 .. 850
-        } else if (tierSlot <= 8) {
-          rarity = 'Epic';
-          price = 1000 + ((localIndex % 4) * 500); // 1000 .. 2500
-        } else {
-          rarity = 'Mythic';
-          price = 3000 + ((localIndex % 5) * 500); // 3000 .. 5000
-        }
+        if (price <= 300) rarity = 'Common';
+        else if (price <= 1200) rarity = 'Rare';
+        else if (price <= 3000) rarity = 'Epic';
+        else rarity = 'Mythic';
 
         result.push({
           id: `skin_${idx}`,
-          name: `${pool.prefixes[p]} ${pool.nouns[n].label}`,
+          name: `${WAVE3_PREFIXES[p]} ${nouns[n].label}`,
           price,
           style: AURA_STYLES[idx % AURA_STYLES.length],
-          emoji: pool.nouns[n].emoji,
+          emoji: nouns[n].emoji,
           category,
           rarity,
         });
         idx++;
+        catCount++;
       }
     }
   }
