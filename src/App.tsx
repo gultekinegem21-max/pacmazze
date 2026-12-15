@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { 
   Compass, Trophy, Volume2, VolumeX, Sparkles, Key, 
   Play, Coins, ShoppingBag, Check, Lock,
   Search, ChevronLeft, ChevronRight, RotateCcw,
   Users, UserPlus, Pencil, Trash2, Shield, ShieldCheck, BadgeCheck, Palette,
-  Upload, Image as ImageIcon, Settings, Smartphone
+  Upload, Image as ImageIcon, Settings, Smartphone, Gem
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
@@ -161,15 +161,62 @@ interface CustomPictureTheme {
 
 type SkinCategory = 'creatures' | 'scifi' | 'food' | 'fantasy' | 'nature';
 type SkinRarity = 'Common' | 'Rare' | 'Epic' | 'Mythic';
+type CustomArtId =
+  | 'red_fire_dragon'
+  | 'pink_doughnut'
+  | 'choco_doughnut'
+  | 'blue_ice_dragon'
+  | 'cyber_samurai'
+  | 'inferno_phoenix'
+  | 'galaxy_astronaut'
+  | 'royal_crown'
+  | 'crystal_slime'
+  | 'black_hole'
+  | 'rainbow_unicorn'
+  | 'thunder_tiger'
+  | 'cosmic_pizza'
+  | 'shadow_reaper'
+  | 'emerald_ufo'
+  | 'prism_diamond'
+  | 'radiant_emerald';
 
 interface Skin {
   id: string;
   name: string;
   price: number;
+  currency?: 'pac' | 'gems';
   style: string;
+  outlineColor: string;
   emoji: string;
+  customArt?: CustomArtId;
   category: SkinCategory;
   rarity: SkinRarity;
+}
+
+const OUTLINE_PALETTE: { keywords: string[]; color: string; style: string }[] = [
+  { keywords: ['crimson', 'red', 'ruby', 'volcanic', 'inferno', 'blazing', 'fire', 'spicy', 'blood', 'lady'], color: '#ef4444', style: 'bg-red-500/20 shadow-red-500/75 ring-2 ring-red-500' },
+  { keywords: ['arctic', 'frost', 'glacial', 'ice', 'crystal', 'diamond', 'cyan', 'neon', 'sapphire', 'ocean', 'oceanic', 'tidal', 'blue', 'dolphin', 'whale'], color: '#22d3ee', style: 'bg-cyan-400/20 shadow-cyan-400/75 ring-2 ring-cyan-400' },
+  { keywords: ['golden', 'gold', 'solar', 'sun', 'honey', 'amber', 'champion', 'yellow'], color: '#facc15', style: 'bg-yellow-400/20 shadow-yellow-400/75 ring-2 ring-yellow-400' },
+  { keywords: ['thunder', 'lightning', 'electric', 'volt', 'tempest', 'storm'], color: '#fde047', style: 'bg-amber-300/20 shadow-yellow-300/80 ring-2 ring-yellow-300' },
+  { keywords: ['emerald', 'verdant', 'toxic', 'bio', 'lime', 'sylvan', 'retro', 'bamboo', 'clover', 'frog', 'turtle', 'cactus', 'shamrock'], color: '#10b981', style: 'bg-emerald-400/20 shadow-emerald-400/75 ring-2 ring-emerald-400' },
+  { keywords: ['shadow', 'void', 'abyss', 'abyssal', 'phantom', 'ghost', 'cursed', 'obsidian', 'arcane', 'mystic', 'spooky', 'violet'], color: '#a855f7', style: 'bg-purple-500/25 shadow-purple-500/80 ring-2 ring-purple-400' },
+  { keywords: ['magenta', 'pink', 'sakura', 'berry', 'velvet', 'candy', 'rose', 'blossom', 'hibiscus', 'flamingo'], color: '#f472b6', style: 'bg-pink-400/20 shadow-pink-400/75 ring-2 ring-pink-400' },
+  { keywords: ['plasma', 'hyper', 'prism', 'rainbow', 'cosmic', 'galaxy', 'nebula', 'astral', 'aura', 'starlight', 'ultra', 'omega'], color: '#e879f9', style: 'bg-fuchsia-400/20 shadow-fuchsia-400/75 ring-2 ring-fuchsia-400' },
+  { keywords: ['silver', 'chrome', 'iron', 'titan', 'lunar', 'matrix', 'steel', 'frosted', 'white'], color: '#e2e8f0', style: 'bg-slate-200/20 shadow-slate-200/75 ring-2 ring-slate-200' },
+  { keywords: ['bronze', 'toasted', 'crispy', 'glazed', 'taco', 'burger', 'pizza', 'pepperoni', 'spicy', 'orange', 'fox', 'tiger', 'maple'], color: '#fb923c', style: 'bg-orange-400/20 shadow-orange-400/75 ring-2 ring-orange-400' },
+  { keywords: ['turbo', 'mega', 'super', 'epic', 'legendary', 'quantum', 'cyber', 'orbital', 'astro'], color: '#38bdf8', style: 'bg-sky-400/20 shadow-sky-400/75 ring-2 ring-sky-400' },
+  { keywords: ['wild', 'feral', 'savage', 'ancient', 'primeval', 'sacred', 'runic', 'apex', 'prime', 'royal'], color: '#f59e0b', style: 'bg-amber-400/20 shadow-amber-400/75 ring-2 ring-amber-400' },
+];
+
+function getOutlineForName(name: string, index: number): { style: string; outlineColor: string } {
+  const lower = name.toLowerCase();
+  for (const entry of OUTLINE_PALETTE) {
+    if (entry.keywords.some(kw => lower.includes(kw))) {
+      return { style: entry.style, outlineColor: entry.color };
+    }
+  }
+  const fallback = OUTLINE_PALETTE[index % OUTLINE_PALETTE.length];
+  return { style: fallback.style, outlineColor: fallback.color };
 }
 
 interface PlayerProfile {
@@ -177,6 +224,7 @@ interface PlayerProfile {
   username: string;
   displayName?: string;
   pacCoins: number;
+  pacGems: number;
   unlockedSkins: string[];
   selectedSkin: string;
   highScore: number;
@@ -254,6 +302,13 @@ function PlayerNameWithBadges({
 
 const STORAGE_PLAYERS_KEY = 'pac_players';
 const STORAGE_ACTIVE_PLAYER_KEY = 'pac_active_player_id';
+const DELETED_OLD_GEM_IDS = new Set([
+  'gem_avatar_1',
+  'gem_avatar_2',
+  'gem_avatar_3',
+  'gem_avatar_4',
+  'gem_avatar_5',
+]);
 
 function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: string } {
   if (typeof window === 'undefined') {
@@ -264,6 +319,7 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
           username: '@Player 1',
           displayName: 'Player 1',
           pacCoins: 2222,
+          pacGems: 25,
           unlockedSkins: ['skin_0'],
           selectedSkin: 'skin_0',
           highScore: 0,
@@ -293,13 +349,23 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
               ? p.displayName.trim().slice(0, 24)
               : username.replace(/^@+/, '');
 
+          const filteredUnlocked = Array.isArray(p.unlockedSkins)
+            ? p.unlockedSkins.filter(id => typeof id === 'string' && !DELETED_OLD_GEM_IDS.has(id))
+            : [];
+          if (!filteredUnlocked.includes('skin_0')) {
+            filteredUnlocked.unshift('skin_0');
+          }
+          const rawSelected = typeof p.selectedSkin === 'string' && p.selectedSkin ? p.selectedSkin : 'skin_0';
+          const safeSelected = DELETED_OLD_GEM_IDS.has(rawSelected) ? 'skin_0' : rawSelected;
+
           return {
             id: typeof p.id === 'string' && p.id ? p.id : `player_${idx + 1}`,
             username,
             displayName,
             pacCoins: typeof p.pacCoins === 'number' && !isNaN(p.pacCoins) ? p.pacCoins : 2222,
-            unlockedSkins: Array.isArray(p.unlockedSkins) && p.unlockedSkins.length > 0 ? p.unlockedSkins : ['skin_0'],
-            selectedSkin: typeof p.selectedSkin === 'string' && p.selectedSkin ? p.selectedSkin : 'skin_0',
+            pacGems: typeof p.pacGems === 'number' && !isNaN(p.pacGems) ? p.pacGems : 25,
+            unlockedSkins: filteredUnlocked,
+            selectedSkin: safeSelected,
             highScore: typeof p.highScore === 'number' && !isNaN(p.highScore) ? p.highScore : 0,
             wins: typeof p.wins === 'number' && !isNaN(p.wins) ? p.wins : 0,
             hasCheckmark: Boolean(p.hasCheckmark),
@@ -330,21 +396,29 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
     if (savedUnlocked) {
       try {
         const parsed = JSON.parse(savedUnlocked);
-        if (Array.isArray(parsed) && parsed.length > 0) initialUnlocked = parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          initialUnlocked = parsed.filter(id => typeof id === 'string' && !DELETED_OLD_GEM_IDS.has(id));
+          if (!initialUnlocked.includes('skin_0')) initialUnlocked.unshift('skin_0');
+        }
       } catch (e) {}
     }
 
     let initialSelected = 'skin_0';
     const savedSelected = localStorage.getItem('pac_selected_skin');
-    if (savedSelected) {
+    if (savedSelected && !DELETED_OLD_GEM_IDS.has(savedSelected)) {
       initialSelected = savedSelected;
     }
+
+    const savedGems = localStorage.getItem('pac_gems');
+    let initialGems = savedGems ? parseInt(savedGems, 10) : 25;
+    if (isNaN(initialGems)) initialGems = 25;
 
     const defaultPlayer: PlayerProfile = {
       id: 'player_1',
       username: '@Player 1',
       displayName: 'Player 1',
       pacCoins: initialCoins,
+      pacGems: initialGems,
       unlockedSkins: initialUnlocked,
       selectedSkin: initialSelected,
       highScore: 0,
@@ -363,6 +437,7 @@ function loadInitialPlayerState(): { players: PlayerProfile[]; activePlayerId: s
           username: '@Player 1',
           displayName: 'Player 1',
           pacCoins: 2222,
+          pacGems: 25,
           unlockedSkins: ['skin_0'],
           selectedSkin: 'skin_0',
           highScore: 0,
@@ -411,11 +486,13 @@ const BASE_CATEGORIES: SkinCategory[] = [
 const BASE_SKINS: Skin[] = BASE_NAMES.map((name, i) => {
   const price = i === 0 ? 0 : (i + 1) * 100;
   const rarity: SkinRarity = price === 0 || price <= 300 ? 'Common' : price <= 900 ? 'Rare' : price <= 2500 ? 'Epic' : 'Mythic';
+  const outline = getOutlineForName(name, i);
   return {
     id: `skin_${i}`,
     name,
     price,
-    style: AURA_STYLES[i % AURA_STYLES.length],
+    style: outline.style,
+    outlineColor: outline.outlineColor,
     emoji: BASE_EMOJIS[i],
     category: BASE_CATEGORIES[i],
     rarity,
@@ -529,11 +606,14 @@ const EXTRA_SKINS: Skin[] = (() => {
           price = 3000 + ((localIndex % 5) * 500); // 3000 .. 5000
         }
 
+        const skinName = `${pool.prefixes[p]} ${pool.nouns[n].label}`;
+        const outline = getOutlineForName(skinName, idx);
         result.push({
           id: `skin_${idx}`,
-          name: `${pool.prefixes[p]} ${pool.nouns[n].label}`,
+          name: skinName,
           price,
-          style: AURA_STYLES[idx % AURA_STYLES.length],
+          style: outline.style,
+          outlineColor: outline.outlineColor,
           emoji: pool.nouns[n].emoji,
           category,
           rarity,
@@ -644,11 +724,14 @@ const WAVE2_SKINS: Skin[] = (() => {
         else if (price <= 3000) rarity = 'Epic';
         else rarity = 'Mythic';
 
+        const skinName = `${WAVE3_PREFIXES[p]} ${nouns[n].label}`;
+        const outline = getOutlineForName(skinName, idx);
         result.push({
           id: `skin_${idx}`,
-          name: `${WAVE3_PREFIXES[p]} ${nouns[n].label}`,
+          name: skinName,
           price,
-          style: AURA_STYLES[idx % AURA_STYLES.length],
+          style: outline.style,
+          outlineColor: outline.outlineColor,
           emoji: nouns[n].emoji,
           category,
           rarity,
@@ -661,10 +744,361 @@ const WAVE2_SKINS: Skin[] = (() => {
   return result;
 })();
 
-const SKINS: Skin[] = [...BASE_SKINS, ...EXTRA_SKINS, ...WAVE2_SKINS];
+const EXCLUSIVE_GEM_SKINS: Skin[] = [
+  { id: 'gem_red_fire_dragon', name: 'Red Fire Dragon', price: 15, currency: 'gems', style: 'bg-red-600/30 shadow-red-500/90 ring-2 ring-red-500', outlineColor: '#ef4444', emoji: '🐉', customArt: 'red_fire_dragon', category: 'creatures', rarity: 'Mythic' },
+  { id: 'gem_pink_doughnut', name: 'Sprinkled Doughnut', price: 10, currency: 'gems', style: 'bg-pink-500/30 shadow-pink-400/90 ring-2 ring-pink-400', outlineColor: '#f472b6', emoji: '🍩', customArt: 'pink_doughnut', category: 'food', rarity: 'Epic' },
+  { id: 'gem_choco_doughnut', name: 'Choco Glaze Doughnut', price: 12, currency: 'gems', style: 'bg-amber-500/30 shadow-amber-400/90 ring-2 ring-amber-400', outlineColor: '#fbbf24', emoji: '🍩', customArt: 'choco_doughnut', category: 'food', rarity: 'Epic' },
+  { id: 'gem_blue_ice_dragon', name: 'Blue Ice Dragon', price: 20, currency: 'gems', style: 'bg-cyan-500/30 shadow-cyan-400/90 ring-2 ring-cyan-400', outlineColor: '#22d3ee', emoji: '🐉', customArt: 'blue_ice_dragon', category: 'creatures', rarity: 'Mythic' },
+  { id: 'gem_cosmic_pizza', name: 'Supernova Pizza', price: 14, currency: 'gems', style: 'bg-orange-500/30 shadow-orange-400/90 ring-2 ring-orange-400', outlineColor: '#fb923c', emoji: '🍕', customArt: 'cosmic_pizza', category: 'food', rarity: 'Epic' },
+  { id: 'gem_crystal_slime', name: 'Royal Crystal Slime', price: 18, currency: 'gems', style: 'bg-emerald-500/30 shadow-emerald-400/90 ring-2 ring-emerald-400', outlineColor: '#34d399', emoji: '🟢', customArt: 'crystal_slime', category: 'creatures', rarity: 'Epic' },
+  { id: 'gem_emerald_ufo', name: 'Alien Mothership UFO', price: 22, currency: 'gems', style: 'bg-lime-500/30 shadow-lime-400/90 ring-2 ring-lime-400', outlineColor: '#84cc16', emoji: '🛸', customArt: 'emerald_ufo', category: 'scifi', rarity: 'Epic' },
+  { id: 'gem_cyber_samurai', name: 'Cyber Neon Samurai', price: 25, currency: 'gems', style: 'bg-sky-500/30 shadow-cyan-400/90 ring-2 ring-cyan-400', outlineColor: '#06b6d4', emoji: '🥷', customArt: 'cyber_samurai', category: 'scifi', rarity: 'Mythic' },
+  { id: 'gem_rainbow_unicorn', name: 'Starlight Unicorn', price: 28, currency: 'gems', style: 'bg-fuchsia-500/30 shadow-pink-400/90 ring-2 ring-pink-400', outlineColor: '#ec4899', emoji: '🦄', customArt: 'rainbow_unicorn', category: 'creatures', rarity: 'Mythic' },
+  { id: 'gem_galaxy_astronaut', name: 'Galaxy Astronaut', price: 30, currency: 'gems', style: 'bg-indigo-500/30 shadow-violet-400/90 ring-2 ring-violet-400', outlineColor: '#8b5cf6', emoji: '👩‍🚀', customArt: 'galaxy_astronaut', category: 'scifi', rarity: 'Mythic' },
+  { id: 'gem_thunder_tiger', name: 'Thunder Bolt Tiger', price: 32, currency: 'gems', style: 'bg-yellow-400/30 shadow-yellow-300/90 ring-2 ring-yellow-300', outlineColor: '#fde047', emoji: '🐯', customArt: 'thunder_tiger', category: 'creatures', rarity: 'Mythic' },
+  { id: 'gem_inferno_phoenix', name: 'Inferno Phoenix', price: 35, currency: 'gems', style: 'bg-orange-600/30 shadow-orange-500/90 ring-2 ring-orange-500', outlineColor: '#f97316', emoji: '🐦‍🔥', customArt: 'inferno_phoenix', category: 'creatures', rarity: 'Mythic' },
+  { id: 'gem_royal_crown', name: 'Jeweled Royal Crown', price: 40, currency: 'gems', style: 'bg-yellow-500/30 shadow-amber-400/90 ring-2 ring-yellow-400', outlineColor: '#facc15', emoji: '👑', customArt: 'royal_crown', category: 'fantasy', rarity: 'Mythic' },
+  { id: 'gem_shadow_reaper', name: 'Phantom Shadow Hood', price: 1111, currency: 'gems', style: 'bg-purple-600/35 shadow-purple-500/90 ring-2 ring-purple-400', outlineColor: '#a855f7', emoji: '👻', customArt: 'shadow_reaper', category: 'fantasy', rarity: 'Mythic' },
+  { id: 'gem_black_hole', name: 'Singularity Black Hole', price: 50, currency: 'gems', style: 'bg-fuchsia-600/30 shadow-fuchsia-500/90 ring-2 ring-fuchsia-400', outlineColor: '#d946ef', emoji: '🌌', customArt: 'black_hole', category: 'scifi', rarity: 'Mythic' },
+  { id: 'gem_prism_diamond', name: 'Prismatic Heart Gem', price: 75, currency: 'gems', style: 'bg-cyan-400/35 shadow-cyan-300/95 ring-2 ring-cyan-300', outlineColor: '#67e8f9', emoji: '💎', customArt: 'prism_diamond', category: 'nature', rarity: 'Mythic' },
+  { id: 'gem_radiant_emerald', name: 'Radiant Emerald', price: 38, currency: 'gems', style: 'bg-emerald-500/35 shadow-emerald-400/95 ring-2 ring-emerald-400', outlineColor: '#10b981', emoji: '💚', customArt: 'radiant_emerald', category: 'nature', rarity: 'Mythic' },
+];
 
-const SHOP_CATEGORIES: { id: 'all' | 'unlocked' | SkinCategory; label: string }[] = [
+const DEFAULT_SKIN: Skin = BASE_SKINS[0];
+const SKINS: Skin[] = [...BASE_SKINS, ...EXTRA_SKINS, ...WAVE2_SKINS, ...EXCLUSIVE_GEM_SKINS];
+
+function SkinArt({ artId, className = 'w-full h-full' }: { artId: CustomArtId; className?: string }) {
+  const uid = useId().replace(/:/g, '');
+  switch (artId) {
+    case 'red_fire_dragon':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id={`rfd_${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ff4d4d" />
+              <stop offset="60%" stopColor="#dc2626" />
+              <stop offset="100%" stopColor="#7f1d1d" />
+            </linearGradient>
+            <linearGradient id={`rff_${uid}`} x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stopColor="#f97316" />
+              <stop offset="100%" stopColor="#fde047" />
+            </linearGradient>
+          </defs>
+          {/* Fire aura crest */}
+          <path d="M16 24 C10 14 20 8 24 14 C28 4 36 4 40 14 C44 8 54 14 48 24" fill={`url(#rff_${uid})`} />
+          {/* Dragon horns */}
+          <path d="M18 22 L8 8 L24 17 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.5" />
+          <path d="M46 22 L56 8 L40 17 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.5" />
+          {/* Dragon head */}
+          <path d="M16 26 C16 16 48 16 48 26 L52 40 C52 49 42 54 32 54 C22 54 12 49 12 40 Z" fill={`url(#rfd_${uid})`} stroke="#fca5a5" strokeWidth="1.8" />
+          {/* Snout & nostrils */}
+          <path d="M22 40 L42 40 L45 48 C40 53 24 53 19 48 Z" fill="#991b1b" />
+          <circle cx="26" cy="44" r="2" fill="#fde047" />
+          <circle cx="38" cy="44" r="2" fill="#fde047" />
+          {/* Fierce glowing eyes */}
+          <path d="M19 29 L28 33 L20 35 Z" fill="#fef08a" />
+          <path d="M45 29 L36 33 L44 35 Z" fill="#fef08a" />
+          <circle cx="24" cy="32" r="1.5" fill="#1c1917" />
+          <circle cx="40" cy="32" r="1.5" fill="#1c1917" />
+          {/* Flame breath sparks */}
+          <path d="M27 54 L32 61 L37 54 Z" fill={`url(#rff_${uid})`} />
+        </svg>
+      );
+    case 'pink_doughnut':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <defs>
+            <radialGradient id={`pd_d_${uid}`} cx="50%" cy="45%" r="50%">
+              <stop offset="65%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#b45309" />
+            </radialGradient>
+            <radialGradient id={`pd_i_${uid}`} cx="40%" cy="35%" r="60%">
+              <stop offset="0%" stopColor="#fbcfe8" />
+              <stop offset="55%" stopColor="#f472b6" />
+              <stop offset="100%" stopColor="#db2777" />
+            </radialGradient>
+          </defs>
+          {/* Dough ring */}
+          <circle cx="32" cy="33" r="24" fill={`url(#pd_d_${uid})`} stroke="#fde68a" strokeWidth="1.6" />
+          {/* Glossy pink icing with wavy drips */}
+          <path d="M11 26 C11 14 53 14 53 26 C54 34 49 38 45 35 C42 33 41 42 36 40 C32 38 29 44 25 40 C21 36 18 41 14 37 C11 33 10 30 11 26 Z" fill={`url(#pd_i_${uid})`} />
+          {/* Inner hole */}
+          <circle cx="32" cy="33" r="8.5" fill="#1c1917" stroke="#b45309" strokeWidth="2" />
+          {/* Icing highlight */}
+          <path d="M20 18 C25 14 34 14 40 16" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+          {/* Colorful sprinkles */}
+          <rect x="19" y="21" width="5" height="2.2" rx="1.1" transform="rotate(-25 19 21)" fill="#38bdf8" />
+          <rect x="38" y="19" width="5" height="2.2" rx="1.1" transform="rotate(30 38 19)" fill="#fde047" />
+          <rect x="44" y="29" width="5" height="2.2" rx="1.1" transform="rotate(-40 44 29)" fill="#4ade80" />
+          <rect x="16" y="31" width="5" height="2.2" rx="1.1" transform="rotate(20 16 31)" fill="#facc15" />
+          <rect x="29" y="16" width="5" height="2.2" rx="1.1" transform="rotate(10 29 16)" fill="#ffffff" />
+        </svg>
+      );
+    case 'choco_doughnut':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <circle cx="32" cy="33" r="24" fill="#d97706" stroke="#fde68a" strokeWidth="1.6" />
+          <path d="M10 27 C10 14 54 14 54 27 C54 35 49 39 45 36 C41 34 39 43 34 40 C30 38 28 43 24 39 C20 35 16 40 13 36 C10 32 10 30 10 27 Z" fill="#451a03" />
+          {/* Caramel drizzle */}
+          <path d="M15 24 Q22 18 28 24 T41 22 T50 26" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="32" cy="33" r="8.5" fill="#1c1917" stroke="#92400e" strokeWidth="2" />
+          <circle cx="22" cy="20" r="1.8" fill="#fef08a" />
+          <circle cx="42" cy="20" r="1.8" fill="#fb923c" />
+          <circle cx="37" cy="43" r="1.8" fill="#fde047" />
+        </svg>
+      );
+    case 'blue_ice_dragon':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id={`bid_${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#67e8f9" />
+              <stop offset="55%" stopColor="#0284c7" />
+              <stop offset="100%" stopColor="#1e3a8a" />
+            </linearGradient>
+          </defs>
+          <path d="M22 16 L32 5 L42 16 Z" fill="#e0f2fe" />
+          <path d="M18 22 L7 9 L24 18 Z" fill="#bae6fd" stroke="#0369a1" strokeWidth="1.4" />
+          <path d="M46 22 L57 9 L40 18 Z" fill="#bae6fd" stroke="#0369a1" strokeWidth="1.4" />
+          <path d="M16 26 C16 16 48 16 48 26 L52 40 C52 49 42 54 32 54 C22 54 12 49 12 40 Z" fill={`url(#bid_${uid})`} stroke="#a5f3fc" strokeWidth="1.8" />
+          <path d="M22 40 L42 40 L45 48 C40 53 24 53 19 48 Z" fill="#1e40af" />
+          <path d="M19 29 L28 33 L20 35 Z" fill="#ffffff" />
+          <path d="M45 29 L36 33 L44 35 Z" fill="#ffffff" />
+          <circle cx="24" cy="32" r="1.5" fill="#082f49" />
+          <circle cx="40" cy="32" r="1.5" fill="#082f49" />
+          <polygon points="32,54 28,61 32,58 36,61" fill="#67e8f9" />
+        </svg>
+      );
+    case 'cyber_samurai':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M12 30 L8 46 L20 52 L44 52 L56 46 L52 30 Z" fill="#1e293b" stroke="#22d3ee" strokeWidth="1.8" />
+          <path d="M16 28 C16 14 48 14 48 28 Z" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.8" />
+          {/* Golden Kabuto crest */}
+          <path d="M32 22 L14 8 L26 24 L32 10 L38 24 L50 8 Z" fill="#facc15" stroke="#b45309" strokeWidth="1" />
+          {/* Glowing Neon Visor */}
+          <rect x="19" y="31" width="26" height="7" rx="3.5" fill="#083344" stroke="#22d3ee" strokeWidth="1.5" />
+          <path d="M22 34.5 L42 34.5" stroke="#67e8f9" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M24 44 L40 44 L36 49 L28 49 Z" fill="#ef4444" />
+        </svg>
+      );
+    case 'inferno_phoenix':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M6 26 C14 14 24 22 32 12 C40 22 50 14 58 26 C52 36 42 36 32 48 C22 36 12 36 6 26 Z" fill="#ea580c" stroke="#fde047" strokeWidth="1.6" />
+          <path d="M14 28 C20 20 26 26 32 18 C38 26 44 20 50 28 C44 35 38 35 32 44 C26 35 20 35 14 28 Z" fill="#f97316" />
+          <circle cx="32" cy="27" r="8" fill="#fef08a" />
+          <polygon points="32,31 28,36 36,36" fill="#dc2626" />
+          <circle cx="29" cy="26" r="1.5" fill="#1c1917" />
+          <circle cx="35" cy="26" r="1.5" fill="#1c1917" />
+          <path d="M27 46 L32 58 L37 46 Z" fill="#fde047" />
+        </svg>
+      );
+    case 'galaxy_astronaut':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <circle cx="32" cy="32" r="23" fill="#e2e8f0" stroke="#a78bfa" strokeWidth="2" />
+          <rect x="14" y="18" width="36" height="26" rx="12" fill="#1e1b4b" stroke="#8b5cf6" strokeWidth="2" />
+          <circle cx="24" cy="27" r="2" fill="#fde047" />
+          <circle cx="39" cy="24" r="1.5" fill="#38bdf8" />
+          <circle cx="34" cy="36" r="1.8" fill="#f472b6" />
+          <path d="M19 25 C22 21 28 20 34 21" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+          <rect x="22" y="48" width="20" height="7" rx="3" fill="#6366f1" />
+        </svg>
+      );
+    case 'royal_crown':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M10 46 L8 20 L22 32 L32 12 L42 32 L56 20 L54 46 Z" fill="#facc15" stroke="#fef08a" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="10" y="46" width="44" height="8" rx="3" fill="#d97706" stroke="#fde047" strokeWidth="1.5" />
+          <circle cx="32" cy="36" r="4" fill="#ef4444" stroke="#fff" strokeWidth="1" />
+          <circle cx="19" cy="38" r="3" fill="#38bdf8" stroke="#fff" strokeWidth="1" />
+          <circle cx="45" cy="38" r="3" fill="#10b981" stroke="#fff" strokeWidth="1" />
+          <circle cx="32" cy="12" r="3" fill="#fef08a" />
+          <circle cx="8" cy="20" r="2.5" fill="#fef08a" />
+          <circle cx="56" cy="20" r="2.5" fill="#fef08a" />
+        </svg>
+      );
+    case 'crystal_slime':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M23 19 L21 10 L28 15 L32 8 L36 15 L43 10 L41 19 Z" fill="#facc15" />
+          <path d="M12 44 C12 26 21 18 32 18 C43 18 52 26 52 44 C52 51 45 54 32 54 C19 54 12 51 12 44 Z" fill="#10b981" stroke="#6ee7b7" strokeWidth="2" />
+          <path d="M20 26 C24 23 28 22 31 23" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+          <circle cx="24" cy="38" r="3" fill="#064e3b" />
+          <circle cx="40" cy="38" r="3" fill="#064e3b" />
+          <circle cx="23" cy="37" r="1" fill="#ffffff" />
+          <circle cx="39" cy="37" r="1" fill="#ffffff" />
+          <path d="M28 44 Q32 48 36 44" fill="none" stroke="#064e3b" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'black_hole':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <ellipse cx="32" cy="32" rx="27" ry="11" transform="rotate(-22 32 32)" fill="none" stroke="#e879f9" strokeWidth="3.5" />
+          <ellipse cx="32" cy="32" rx="22" ry="8" transform="rotate(-22 32 32)" fill="none" stroke="#fb923c" strokeWidth="2" />
+          <circle cx="32" cy="32" r="13" fill="#09090b" stroke="#c084fc" strokeWidth="2.5" />
+          <circle cx="32" cy="32" r="8" fill="#000000" />
+        </svg>
+      );
+    case 'rainbow_unicorn':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M32 6 L26 22 L38 22 Z" fill="#facc15" stroke="#fef08a" strokeWidth="1.5" />
+          <path d="M16 28 C16 18 48 18 48 28 L45 48 C42 54 22 54 19 48 Z" fill="#f8fafc" stroke="#f472b6" strokeWidth="2" />
+          <path d="M14 24 C10 30 10 38 15 44" fill="none" stroke="#ec4899" strokeWidth="4" strokeLinecap="round" />
+          <path d="M50 24 C54 30 54 38 49 44" fill="none" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="25" cy="34" r="2.5" fill="#7c3aed" />
+          <circle cx="39" cy="34" r="2.5" fill="#7c3aed" />
+          <ellipse cx="32" cy="44" rx="8" ry="5" fill="#fbcfe8" />
+        </svg>
+      );
+    case 'thunder_tiger':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <circle cx="17" cy="18" r="7" fill="#f59e0b" stroke="#fef08a" strokeWidth="1.5" />
+          <circle cx="47" cy="18" r="7" fill="#f59e0b" stroke="#fef08a" strokeWidth="1.5" />
+          <circle cx="32" cy="34" r="20" fill="#fbbf24" stroke="#fde047" strokeWidth="2" />
+          <path d="M32 14 L29 24 L35 24 L31 32" fill="none" stroke="#0284c7" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M14 31 L22 33 M14 37 L21 37 M50 31 L42 33 M50 37 L43 37" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="24" cy="32" r="2.5" fill="#0ea5e9" />
+          <circle cx="40" cy="32" r="2.5" fill="#0ea5e9" />
+          <ellipse cx="32" cy="43" rx="8" ry="6" fill="#fef3c7" />
+          <polygon points="32,40 29,43 35,43" fill="#1c1917" />
+        </svg>
+      );
+    case 'cosmic_pizza':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M12 16 Q32 8 52 16 L32 56 Z" fill="#fbbf24" stroke="#fde68a" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M11 16 Q32 7 53 16" fill="none" stroke="#d97706" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="30" cy="27" r="4" fill="#dc2626" />
+          <circle cx="39" cy="33" r="3.5" fill="#dc2626" />
+          <circle cx="29" cy="41" r="3.2" fill="#dc2626" />
+          <circle cx="22" cy="23" r="1.8" fill="#ffffff" />
+          <circle cx="36" cy="22" r="1.5" fill="#38bdf8" />
+        </svg>
+      );
+    case 'shadow_reaper':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <path d="M32 8 C16 10 12 28 12 52 L22 47 L32 54 L42 47 L52 52 C52 28 48 10 32 8 Z" fill="#1e1b4b" stroke="#c084fc" strokeWidth="2" />
+          <ellipse cx="32" cy="31" rx="12" ry="14" fill="#09090b" />
+          <ellipse cx="26.5" cy="30" rx="2.8" ry="3.6" fill="#c084fc" />
+          <ellipse cx="37.5" cy="30" rx="2.8" ry="3.6" fill="#c084fc" />
+          <circle cx="26.5" cy="30" r="1.2" fill="#ffffff" />
+          <circle cx="37.5" cy="30" r="1.2" fill="#ffffff" />
+        </svg>
+      );
+    case 'emerald_ufo':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <polygon points="24,42 40,42 48,58 16,58" fill="#84cc16" opacity="0.45" />
+          <path d="M19 30 C19 16 45 16 45 30 Z" fill="#a3e635" stroke="#ecfccb" strokeWidth="1.8" />
+          <ellipse cx="32" cy="33" rx="24" ry="8" fill="#475569" stroke="#84cc16" strokeWidth="2" />
+          <circle cx="17" cy="33" r="2.2" fill="#bef264" />
+          <circle cx="32" cy="35" r="2.2" fill="#bef264" />
+          <circle cx="47" cy="33" r="2.2" fill="#bef264" />
+        </svg>
+      );
+    case 'prism_diamond':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <polygon points="18,16 46,16 56,28 32,56 8,28" fill="#22d3ee" stroke="#cffafe" strokeWidth="2" strokeLinejoin="round" />
+          <polygon points="18,16 32,28 46,16" fill="#a5f3fc" />
+          <polygon points="8,28 32,28 32,56" fill="#06b6d4" opacity="0.75" />
+          <polygon points="32,28 56,28 32,56" fill="#e879f9" opacity="0.45" />
+          <polygon points="24,28 32,16 40,28 32,56" fill="#ffffff" opacity="0.35" />
+        </svg>
+      );
+    case 'radiant_emerald':
+      return (
+        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id={`rem_${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#6ee7b7" />
+              <stop offset="50%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#047857" />
+            </linearGradient>
+          </defs>
+          {/* Octagonal emerald cut gem */}
+          <polygon points="22,8 42,8 54,20 54,44 42,56 22,56 10,44 10,20" fill={`url(#rem_${uid})`} stroke="#a7f3d0" strokeWidth="2" strokeLinejoin="round" />
+          {/* Inner table facet */}
+          <polygon points="25,17 39,17 45,23 45,41 39,47 25,47 19,41 19,23" fill="#34d399" stroke="#d1fae5" strokeWidth="1.2" opacity="0.85" />
+          {/* Facet bevel lines */}
+          <line x1="22" y1="8" x2="25" y2="17" stroke="#d1fae5" strokeWidth="1.2" />
+          <line x1="42" y1="8" x2="39" y2="17" stroke="#d1fae5" strokeWidth="1.2" />
+          <line x1="54" y1="20" x2="45" y2="23" stroke="#d1fae5" strokeWidth="1.2" />
+          <line x1="54" y1="44" x2="45" y2="41" stroke="#6ee7b7" strokeWidth="1.2" />
+          <line x1="42" y1="56" x2="39" y2="47" stroke="#065f46" strokeWidth="1.2" />
+          <line x1="22" y1="56" x2="25" y2="47" stroke="#065f46" strokeWidth="1.2" />
+          <line x1="10" y1="44" x2="19" y2="41" stroke="#6ee7b7" strokeWidth="1.2" />
+          <line x1="10" y1="20" x2="19" y2="23" stroke="#d1fae5" strokeWidth="1.2" />
+          {/* Sparkle shine */}
+          <polygon points="26,22 33,22 25,33" fill="#ffffff" opacity="0.65" />
+          <circle cx="49" cy="14" r="2.2" fill="#ecfdf5" />
+        </svg>
+      );
+  }
+}
+
+function SkinAvatar({
+  skin,
+  size = 'md',
+  inGame = false,
+}: {
+  skin: Skin;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'game';
+  inGame?: boolean;
+}) {
+  const sizeClasses =
+    size === 'xs'
+      ? 'w-5 h-5 rounded-full text-xs'
+      : size === 'sm'
+        ? 'w-7 h-7 rounded-lg text-sm'
+        : size === 'md'
+          ? 'w-11 h-11 rounded-xl text-xl'
+          : size === 'lg'
+            ? 'w-14 h-14 rounded-2xl text-3xl'
+            : size === 'xl'
+              ? 'w-20 h-20 rounded-full text-4xl'
+              : 'w-[18px] h-[18px] sm:w-[26px] sm:h-[26px] rounded-full text-[11px] sm:text-sm';
+
+  const outlineStyle: React.CSSProperties = {
+    border: `${inGame || size === 'game' ? '2px' : '2px'} solid ${skin.outlineColor}`,
+    boxShadow: inGame
+      ? `0 0 0 1px rgba(0,0,0,0.85), 0 0 10px ${skin.outlineColor}`
+      : `0 0 8px ${skin.outlineColor}66`,
+  };
+
+  return (
+    <div
+      className={`${sizeClasses} bg-stone-950/90 flex items-center justify-center shrink-0 select-none overflow-hidden relative`}
+      style={outlineStyle}
+      title={skin.name}
+    >
+      {skin.customArt ? (
+        <div
+          className={size === 'game' ? 'w-[86%] h-[86%]' : 'w-[82%] h-[82%]'}
+          style={{ filter: `drop-shadow(0 0 2px ${skin.outlineColor})` }}
+        >
+          <SkinArt artId={skin.customArt} />
+        </div>
+      ) : (
+        <span
+          className="leading-none"
+          style={{ filter: `drop-shadow(0 0 2px ${skin.outlineColor})` }}
+        >
+          {skin.emoji}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const SHOP_CATEGORIES: { id: 'all' | 'gems' | 'unlocked' | SkinCategory; label: string }[] = [
   { id: 'all', label: 'All' },
+  { id: 'gems', label: 'Gem Exclusives' },
   { id: 'unlocked', label: 'Unlocked' },
   { id: 'creatures', label: 'Creatures' },
   { id: 'scifi', label: 'Space & Sci-Fi' },
@@ -1356,7 +1790,7 @@ export default function App() {
 
   // Shop state
   const [shopSearch, setShopSearch] = useState<string>('');
-  const [shopCategory, setShopCategory] = useState<'all' | 'unlocked' | SkinCategory>('all');
+  const [shopCategory, setShopCategory] = useState<'all' | 'gems' | 'unlocked' | SkinCategory>('all');
   const [shopPage, setShopPage] = useState<number>(1);
 
   // Admin Console state
@@ -1444,6 +1878,8 @@ export default function App() {
     }
   };
 
+  const [adminGemAmount, setAdminGemAmount] = useState<string>('50');
+
   const grantAdminCoins = (targetId: string, amount: number) => {
     if (!adminUnlocked) return;
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -1457,6 +1893,21 @@ export default function App() {
     );
     soundManager.playBuy();
     showNotification(`Gave +${cleanAmount.toLocaleString()} PAC to ${target.username}!`);
+  };
+
+  const grantAdminGems = (targetId: string, amount: number) => {
+    if (!adminUnlocked) return;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showNotification('Enter a positive PAC Gem amount.');
+      return;
+    }
+    const cleanAmount = Math.floor(amount);
+    const target = players.find(p => p.id === targetId) || activePlayer;
+    setPlayers(prev =>
+      prev.map(p => (p.id === target.id ? { ...p, pacGems: (p.pacGems ?? 25) + cleanAmount } : p))
+    );
+    soundManager.playBuy();
+    showNotification(`Gave +${cleanAmount.toLocaleString()} Gems to ${target.username}!`);
   };
 
   const updateAdminBadges = (
@@ -1696,6 +2147,7 @@ export default function App() {
       username: finalName,
       displayName: finalDisplay,
       pacCoins: 2222,
+      pacGems: 25,
       unlockedSkins: ['skin_0'],
       selectedSkin: 'skin_0',
       highScore: 0,
@@ -1739,24 +2191,49 @@ export default function App() {
       return;
     }
 
-    if (pacCoins >= skin.price) {
-      setPlayers(prev =>
-        prev.map(p =>
-          p.id === activePlayer.id
-            ? {
-                ...p,
-                pacCoins: p.pacCoins - skin.price,
-                unlockedSkins: [...p.unlockedSkins, skin.id],
-                selectedSkin: skin.id,
-              }
-            : p
-        )
-      );
-      soundManager.playBuy();
-      showNotification(`Unlocked & equipped ${skin.name}!`);
+    const isGemCurrency = skin.currency === 'gems';
+    const playerGems = activePlayer.pacGems ?? 25;
+
+    if (isGemCurrency) {
+      if (playerGems >= skin.price) {
+        setPlayers(prev =>
+          prev.map(p =>
+            p.id === activePlayer.id
+              ? {
+                  ...p,
+                  pacGems: (p.pacGems ?? 25) - skin.price,
+                  unlockedSkins: [...p.unlockedSkins, skin.id],
+                  selectedSkin: skin.id,
+                }
+              : p
+          )
+        );
+        soundManager.playBuy();
+        showNotification(`Unlocked exclusive ${skin.name} for ${skin.price} Gems!`);
+      } else {
+        soundManager.playKey();
+        showNotification(`Not enough PAC Gems! Need ${skin.price} Gems.`);
+      }
     } else {
-      soundManager.playKey();
-      showNotification(`Not enough PAC coins! Need ${skin.price} PAC.`);
+      if (pacCoins >= skin.price) {
+        setPlayers(prev =>
+          prev.map(p =>
+            p.id === activePlayer.id
+              ? {
+                  ...p,
+                  pacCoins: p.pacCoins - skin.price,
+                  unlockedSkins: [...p.unlockedSkins, skin.id],
+                  selectedSkin: skin.id,
+                }
+              : p
+          )
+        );
+        soundManager.playBuy();
+        showNotification(`Unlocked & equipped ${skin.name}!`);
+      } else {
+        soundManager.playKey();
+        showNotification(`Not enough PAC coins! Need ${skin.price} PAC.`);
+      }
     }
   };
 
@@ -1904,8 +2381,9 @@ export default function App() {
       } else if (gameState === 'shop') {
         const query = shopSearch.trim().toLowerCase();
         const filteredCount = SKINS.filter(skin => {
+          if (shopCategory === 'gems' && skin.currency !== 'gems') return false;
           if (shopCategory === 'unlocked' && !unlockedSkins.includes(skin.id)) return false;
-          if (shopCategory !== 'all' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
+          if (shopCategory !== 'all' && shopCategory !== 'gems' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
           if (query && !skin.name.toLowerCase().includes(query) && !skin.rarity.toLowerCase().includes(query)) return false;
           return true;
         }).length;
@@ -1928,7 +2406,7 @@ export default function App() {
     ? customPictureThemes.find(ct => `custom_${ct.id}` === theme) || null
     : null;
   const style = getThemeStyleConfig(theme);
-  const activeSkinObj = SKINS.find(s => s.id === selectedSkin) || SKINS[0];
+  const activeSkinObj = SKINS.find(s => s.id === selectedSkin) || DEFAULT_SKIN;
 
   return (
     <div className={`min-h-screen ${style.bg} font-sans flex flex-col transition-colors duration-500 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden`}>
@@ -1983,7 +2461,7 @@ export default function App() {
             className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-stone-800/90 hover:bg-stone-700 border border-stone-700 rounded-full text-stone-100 text-xs font-bold transition-colors max-w-[175px] sm:max-w-[240px]"
             title="Change player or username"
           >
-            <span className="text-sm leading-none shrink-0">{activeSkinObj.emoji}</span>
+            <SkinAvatar skin={activeSkinObj} size="xs" />
             <PlayerNameWithBadges player={activePlayer} compact />
             <Pencil className="w-3 h-3 text-stone-400 shrink-0" />
           </button>
@@ -1991,6 +2469,11 @@ export default function App() {
           <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-xs font-bold tabular-nums whitespace-nowrap">
             <Coins className="w-4 h-4 shrink-0" />
             <span>{pacCoins.toLocaleString()} PAC</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-cyan-500/10 border border-cyan-500/30 rounded-full text-cyan-400 text-xs font-bold tabular-nums whitespace-nowrap" title="PAC Gems">
+            <Gem className="w-4 h-4 shrink-0" />
+            <span>{(activePlayer.pacGems ?? 25).toLocaleString()} Gems</span>
           </div>
 
           <button 
@@ -2035,8 +2518,8 @@ export default function App() {
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4 max-w-7xl mx-auto w-full">
         {gameState === 'menu' && (
           <div className="w-full max-w-xl bg-stone-900/90 border border-stone-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
-            <div className="w-20 h-20 rounded-full bg-yellow-400/20 border border-yellow-400/40 flex items-center justify-center mx-auto shadow-lg text-4xl">
-              <span>{activeSkinObj.emoji}</span>
+            <div className="flex justify-center">
+              <SkinAvatar skin={activeSkinObj} size="xl" />
             </div>
             <div>
               <h1 className="text-3xl font-black">PACMAZZE</h1>
@@ -2248,9 +2731,7 @@ export default function App() {
             <div className="bg-stone-950/80 border border-yellow-400/30 rounded-2xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className={`w-14 h-14 rounded-2xl bg-stone-900 border border-stone-800 flex items-center justify-center text-3xl ${activeSkinObj.style}`}>
-                    {activeSkinObj.emoji}
-                  </div>
+                  <SkinAvatar skin={activeSkinObj} size="lg" />
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-yellow-400">Current Player</div>
                     <div className="text-lg font-extrabold text-stone-100">
@@ -2341,7 +2822,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {players.map(player => {
                   const isCurrent = player.id === activePlayer.id;
-                  const playerSkin = SKINS.find(s => s.id === player.selectedSkin) || SKINS[0];
+                  const playerSkin = SKINS.find(s => s.id === player.selectedSkin) || DEFAULT_SKIN;
                   const isEditingThis = editingPlayerId === player.id;
 
                   return (
@@ -2355,9 +2836,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className={`w-11 h-11 rounded-xl bg-stone-900 flex items-center justify-center text-xl shrink-0 ${playerSkin.style}`}>
-                            {playerSkin.emoji}
-                          </div>
+                          <SkinAvatar skin={playerSkin} size="md" />
                           <div className="min-w-0">
                             {isEditingThis ? (
                               <form
@@ -2527,8 +3006,9 @@ export default function App() {
         {gameState === 'shop' && (() => {
           const query = shopSearch.trim().toLowerCase();
           const filteredSkins = SKINS.filter(skin => {
+            if (shopCategory === 'gems' && skin.currency !== 'gems') return false;
             if (shopCategory === 'unlocked' && !unlockedSkins.includes(skin.id)) return false;
-            if (shopCategory !== 'all' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
+            if (shopCategory !== 'all' && shopCategory !== 'gems' && shopCategory !== 'unlocked' && skin.category !== shopCategory) return false;
             if (query && !skin.name.toLowerCase().includes(query) && !skin.rarity.toLowerCase().includes(query)) return false;
             return true;
           });
@@ -2584,13 +3064,18 @@ export default function App() {
                         setShopCategory(cat.id);
                         setShopPage(1);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                         shopCategory === cat.id
-                          ? 'bg-yellow-400 text-stone-950'
-                          : 'bg-stone-950 text-stone-400 hover:text-stone-200 border border-stone-800'
+                          ? cat.id === 'gems'
+                            ? 'bg-cyan-400 text-stone-950 font-bold'
+                            : 'bg-yellow-400 text-stone-950'
+                          : cat.id === 'gems'
+                            ? 'bg-cyan-950/50 text-cyan-300 hover:text-cyan-200 border border-cyan-500/40'
+                            : 'bg-stone-950 text-stone-400 hover:text-stone-200 border border-stone-800'
                       }`}
                     >
-                      {cat.label}
+                      {cat.id === 'gems' && <Gem className="w-3.5 h-3.5" />}
+                      <span>{cat.label}</span>
                     </button>
                   ))}
                 </div>
@@ -2621,19 +3106,39 @@ export default function App() {
                     return (
                       <div 
                         key={skin.id}
-                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 transition-all ${isSelected ? 'border-yellow-400 bg-yellow-400/10' : 'border-stone-800 bg-stone-950/60'}`}
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 transition-all ${
+                          isSelected
+                            ? 'border-yellow-400 bg-yellow-400/10'
+                            : skin.currency === 'gems'
+                              ? 'border-cyan-500/40 bg-gradient-to-br from-stone-950 via-cyan-950/20 to-stone-950'
+                              : 'border-stone-800 bg-stone-950/60'
+                        }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className={`w-11 h-11 rounded-xl bg-stone-900 flex items-center justify-center text-xl shadow-inner shrink-0 ${skin.style}`}>
-                            {skin.emoji}
-                          </div>
+                          <SkinAvatar skin={skin} size="md" />
                           <div className="min-w-0">
-                            <div className="font-bold text-xs text-stone-100 truncate">{skin.name}</div>
+                            <div className="font-bold text-xs text-stone-100 truncate flex items-center gap-1.5">
+                              <span className="truncate">{skin.name}</span>
+                              {skin.currency === 'gems' && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-extrabold text-[9px] shrink-0">
+                                  GEM ONLY
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[11px] text-stone-400 mt-0.5 flex items-center gap-1.5 truncate tabular-nums">
                               <span>{skin.rarity}</span>
                               <span aria-hidden="true">&middot;</span>
-                              <span className="text-yellow-400 font-semibold">
-                                {skin.price === 0 ? 'Free' : `${skin.price.toLocaleString()} PAC`}
+                              <span className={skin.currency === 'gems' ? 'text-cyan-400 font-bold flex items-center gap-1' : 'text-yellow-400 font-semibold'}>
+                                {skin.currency === 'gems' ? (
+                                  <>
+                                    <Gem className="w-3 h-3 inline" />
+                                    <span>{skin.price.toLocaleString()} Gems</span>
+                                  </>
+                                ) : skin.price === 0 ? (
+                                  'Free'
+                                ) : (
+                                  `${skin.price.toLocaleString()} PAC`
+                                )}
                               </span>
                             </div>
                           </div>
@@ -2646,7 +3151,9 @@ export default function App() {
                               ? 'bg-yellow-400 text-stone-950 shadow-md shadow-yellow-400/20' 
                               : isUnlocked 
                                 ? 'bg-stone-800 hover:bg-stone-700 text-stone-200' 
-                                : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 shadow-md'
+                                : skin.currency === 'gems'
+                                  ? 'bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 text-stone-950 shadow-md shadow-cyan-500/20'
+                                  : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 shadow-md'
                           }`}
                         >
                           {isSelected ? (
@@ -2671,26 +3178,44 @@ export default function App() {
 
               {/* Pagination Controls */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-2 border-t border-stone-800">
-                  <button
-                    disabled={safePage <= 1}
-                    onClick={() => setShopPage(p => Math.max(1, p - 1))}
-                    className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Previous</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-800">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      disabled={safePage <= 1}
+                      onClick={() => setShopPage(1)}
+                      className="px-2.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-300"
+                    >
+                      First
+                    </button>
+                    <button
+                      disabled={safePage <= 1}
+                      onClick={() => setShopPage(p => Math.max(1, p - 1))}
+                      className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Previous</span>
+                    </button>
+                  </div>
                   <span className="text-xs font-semibold text-stone-400 tabular-nums">
                     Page {safePage} of {totalPages}
                   </span>
-                  <button
-                    disabled={safePage >= totalPages}
-                    onClick={() => setShopPage(p => Math.min(totalPages, p + 1))}
-                    className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      disabled={safePage >= totalPages}
+                      onClick={() => setShopPage(p => Math.min(totalPages, p + 1))}
+                      className="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-200 flex items-center gap-1.5"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      disabled={safePage >= totalPages}
+                      onClick={() => setShopPage(totalPages)}
+                      className="px-2.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-stone-300"
+                    >
+                      Last
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -2699,11 +3224,18 @@ export default function App() {
 
         {gameState === 'playing' && (
           <div className="flex flex-col items-center space-y-4">
-            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 bg-stone-900/90 border border-stone-800 rounded-2xl px-6 py-3 shadow-lg text-sm font-bold">
+            <div className="flex flex-wrap items-center justify-center gap-5 sm:gap-7 bg-stone-900/90 border border-stone-800 rounded-2xl px-6 py-3 shadow-lg text-sm font-bold">
               <div className="flex items-center gap-2">
+                <SkinAvatar skin={activeSkinObj} size="xs" />
                 <span className="text-stone-400">PLAYER:</span>
                 <span className="text-stone-100">
                   <PlayerNameWithBadges player={activePlayer} compact />
+                </span>
+                <span
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-950 border text-stone-200"
+                  style={{ borderColor: activeSkinObj.outlineColor }}
+                >
+                  {activeSkinObj.name}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -2782,12 +3314,7 @@ export default function App() {
                         transition: isTunnelJump ? 'none' : 'left 170ms linear, top 170ms linear',
                       }}
                     >
-                      <div
-                        className={`w-4 h-4 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-xs shadow-lg ${activeSkinObj.style}`}
-                        title={activeSkinObj.name}
-                      >
-                        {activeSkinObj.emoji}
-                      </div>
+                      <SkinAvatar skin={activeSkinObj} size="game" inGame />
                     </div>
                   </div>
 
@@ -2850,7 +3377,7 @@ export default function App() {
         )}
         {gameState === 'admin' && (() => {
           const targetPlayer = players.find(p => p.id === adminTargetPlayerId) || activePlayer;
-          const targetSkin = SKINS.find(s => s.id === targetPlayer.selectedSkin) || SKINS[0];
+          const targetSkin = SKINS.find(s => s.id === targetPlayer.selectedSkin) || DEFAULT_SKIN;
           const quickAmounts = [500, 1000, 5000, 25000, 100000];
 
           return (
@@ -2930,7 +3457,7 @@ export default function App() {
                     <div className="flex flex-wrap gap-2">
                       {players.map(p => {
                         const isSelected = p.id === targetPlayer.id;
-                        const pSkin = SKINS.find(s => s.id === p.selectedSkin) || SKINS[0];
+                        const pSkin = SKINS.find(s => s.id === p.selectedSkin) || DEFAULT_SKIN;
                         return (
                           <button
                             key={p.id}
@@ -2942,7 +3469,7 @@ export default function App() {
                                 : 'border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-700'
                             }`}
                           >
-                            <span>{pSkin.emoji}</span>
+                            <SkinAvatar skin={pSkin} size="xs" />
                             <PlayerNameWithBadges player={p} compact />
                           </button>
                         );
@@ -2950,7 +3477,7 @@ export default function App() {
                     </div>
 
                     <div className="pt-2 border-t border-stone-800/80 flex items-center gap-3 text-xs text-stone-400">
-                      <span className="text-base">{targetSkin.emoji}</span>
+                      <SkinAvatar skin={targetSkin} size="xs" />
                       <span className="flex items-center gap-1.5 flex-wrap">
                         <span>Managing</span>
                         <strong className="text-stone-100 inline-flex items-center">
@@ -3295,6 +3822,60 @@ export default function App() {
                       >
                         <Coins className="w-4 h-4" />
                         <span>Give PAC Coins</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Quick Gem Grants */}
+                  <div className="space-y-2.5 pt-4 border-t border-stone-800">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Quick Give PAC Gems</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {[10, 25, 50, 100, 250, 500].map(amt => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => grantAdminGems(targetPlayer.id, amt)}
+                          className="py-3 px-3 rounded-xl bg-stone-950 hover:bg-cyan-400/15 border border-stone-800 hover:border-cyan-400/60 text-cyan-400 font-bold text-xs tabular-nums flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>+{amt} Gems</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Gem Amount */}
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      const parsed = parseInt(adminGemAmount, 10);
+                      grantAdminGems(targetPlayer.id, parsed);
+                    }}
+                    className="space-y-2.5 pt-2 border-t border-stone-800"
+                  >
+                    <label className="text-xs font-semibold uppercase tracking-wider text-cyan-400 block flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Custom Gem Amount</span>
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000000}
+                        value={adminGemAmount}
+                        onChange={e => setAdminGemAmount(e.target.value)}
+                        placeholder="Enter PAC gems..."
+                        className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-cyan-400 tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 text-stone-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>Give PAC Gems</span>
                       </button>
                     </div>
                   </form>
