@@ -1744,6 +1744,7 @@ export default function App() {
     scoreRef.current = score;
   }, [score]);
   const [coinsEarnedThisRun, setCoinsEarnedThisRun] = useState<number>(0);
+  const [gemsEarnedThisRun, setGemsEarnedThisRun] = useState<number>(0);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('pac_sound_enabled');
@@ -1861,6 +1862,15 @@ export default function App() {
       prev.map(p => (p.id === targetId ? { ...p, pacCoins: p.pacCoins + amount } : p))
     );
     setCoinsEarnedThisRun(prev => prev + amount);
+  };
+
+  const addGems = (amount: number) => {
+    if (amount <= 0) return;
+    const targetId = activePlayerIdRef.current;
+    setPlayers(prev =>
+      prev.map(p => (p.id === targetId ? { ...p, pacGems: (p.pacGems ?? 25) + amount } : p))
+    );
+    setGemsEarnedThisRun(prev => prev + amount);
   };
 
   const handleAdminUnlock = (e: React.FormEvent) => {
@@ -2251,9 +2261,10 @@ export default function App() {
     setKeysHeld(0);
     setScore(0);
     setCoinsEarnedThisRun(0);
+    setGemsEarnedThisRun(0);
     setGameState('playing');
     soundManager.enabled = soundEnabled;
-    showNotification('Collect 2 keys and reach the center exit portal!');
+    showNotification('Collect 2+ keys for Gems (2=5, 3=10, 4=15) and reach the exit!');
   };
 
   const movePlayer = useCallback((dx: number, dy: number): boolean => {
@@ -2289,20 +2300,30 @@ export default function App() {
           setKeysHeld(nextKeys);
           setScore(s => s + 100);
           addCoins(50);
-          showNotification(`Key collected! (+50 PAC, ${nextKeys}/${totalKeysNeeded})`);
+          if (nextKeys >= 4) {
+            showNotification('All 4 keys! (+50 PAC — Finish for +15 Gems!)');
+          } else if (nextKeys === 3) {
+            showNotification('3 keys! (+50 PAC — +10 Gems on finish, 4 keys = +15!)');
+          } else if (nextKeys === 2) {
+            showNotification('Exit unlocked! (+50 PAC — +5 Gems on finish, or grab more keys!)');
+          } else {
+            showNotification(`Key collected! (+50 PAC, ${nextKeys}/${totalKeysNeeded})`);
+          }
         }
 
         if (cell === 3) {
           if (keysHeld >= totalKeysNeeded) {
+            const gemReward = keysHeld >= 4 ? 15 : keysHeld === 3 ? 10 : keysHeld >= 2 ? 5 : 0;
             soundManager.playWin();
             if (typeof navigator !== 'undefined' && navigator.vibrate) {
               navigator.vibrate([30, 40, 60]);
             }
             triggerGamepadRumble(220, 0.5, 0.8);
             addCoins(200);
+            addGems(gemReward);
             recordWinStats(scoreRef.current);
             setGameState('won');
-            showNotification('Victory! Reached exit portal! (+200 PAC)');
+            showNotification(`Victory! (+200 PAC, +${gemReward} Gems for ${keysHeld} keys!)`);
           } else {
             triggerGamepadRumble(60, 0.15, 0.2);
             showNotification(`Exit portal is locked! Collect ${totalKeysNeeded - keysHeld} more key(s).`);
@@ -3244,7 +3265,13 @@ export default function App() {
               </div>
               <div className="flex items-center gap-2">
                 <Key className="w-4 h-4 text-amber-400" />
-                <span className="tabular-nums">{keysHeld} / {totalKeysNeeded}</span>
+                <span className="tabular-nums">{keysHeld} / 4</span>
+                {keysHeld >= 2 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[11px] font-extrabold tabular-nums">
+                    <Gem className="w-3 h-3" />
+                    +{keysHeld >= 4 ? 15 : keysHeld === 3 ? 10 : 5}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-amber-400">DOTS:</span>
@@ -3344,11 +3371,11 @@ export default function App() {
                 <span className="text-stone-200 font-semibold inline-flex align-middle">
                   <PlayerNameWithBadges player={activePlayer} compact />
                 </span>
-                ! You collected the keys and reached the exit portal.
+                ! Finished with <strong className="text-amber-300">{keysHeld} keys</strong> and reached the exit portal.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 py-4 border-y border-stone-800">
+            <div className="grid grid-cols-3 gap-3 py-4 border-y border-stone-800">
               <div>
                 <div className="text-2xl font-bold tabular-nums text-stone-100">{score}</div>
                 <div className="text-xs text-stone-400">Score</div>
@@ -3356,6 +3383,13 @@ export default function App() {
               <div>
                 <div className="text-2xl font-bold tabular-nums text-yellow-400">+{coinsEarnedThisRun}</div>
                 <div className="text-xs text-stone-400">PAC Earned</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold tabular-nums text-cyan-400 flex items-center justify-center gap-1">
+                  <Gem className="w-5 h-5" />
+                  <span>+{gemsEarnedThisRun}</span>
+                </div>
+                <div className="text-xs text-stone-400">Gems Earned</div>
               </div>
             </div>
 
