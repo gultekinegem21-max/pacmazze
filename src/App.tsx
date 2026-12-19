@@ -1818,39 +1818,75 @@ export default function App() {
         version: 1,
         timestamp: Date.now(),
       };
-      const code = btoa(encodeURIComponent(JSON.stringify(saveData)));
-      setSaveCodeInput(code);
+      const sixDigitCode = Math.floor(100000 + Math.random() * 900000).toString();
+      
+      let codesMap: Record<string, string> = {};
+      try {
+        const existing = localStorage.getItem('pac_save_codes_map');
+        if (existing) codesMap = JSON.parse(existing);
+      } catch (e) {}
+
+      codesMap[sixDigitCode] = JSON.stringify(saveData);
+      localStorage.setItem('pac_save_codes_map', JSON.stringify(codesMap));
+
+      setSaveCodeInput(sixDigitCode);
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        navigator.clipboard.writeText(code);
-        showNotification('Save code copied to clipboard!');
+        navigator.clipboard.writeText(sixDigitCode);
+        showNotification(`6-Digit Save Code generated & copied: ${sixDigitCode}!`);
       } else {
-        showNotification('Save code generated below!');
+        showNotification(`Your 6-Digit Save Code is: ${sixDigitCode}`);
       }
       soundManager.playBuy();
     } catch (e) {
-      showNotification('Could not generate save code.');
+      showNotification('Could not generate 6-digit save code.');
     }
   };
 
   const handleImportSaveCode = (codeToImport?: string) => {
     const raw = (codeToImport !== undefined ? codeToImport : saveCodeInput).trim();
-    if (!raw) {
-      showNotification('Please enter or paste a valid save code.');
+    if (!raw || raw.length !== 6) {
+      showNotification('Please enter a valid 6-digit save code.');
       return;
     }
     try {
-      const jsonStr = decodeURIComponent(atob(raw));
+      let codesMap: Record<string, string> = {};
+      try {
+        const existing = localStorage.getItem('pac_save_codes_map');
+        if (existing) codesMap = JSON.parse(existing);
+      } catch (e) {}
+
+      const jsonStr = codesMap[raw];
+      if (!jsonStr) {
+        showNotification('Save code not found. Please check your 6-digit code.');
+        soundManager.playKey();
+        return;
+      }
+
       const parsed = JSON.parse(jsonStr);
       if (parsed && Array.isArray(parsed.players) && parsed.players.length > 0) {
-        setPlayers(parsed.players);
-        if (typeof parsed.activePlayerId === 'string' && parsed.activePlayerId) {
-          setActivePlayerId(parsed.activePlayerId);
+        setPlayers(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const existingUsernames = new Set(prev.map(p => p.username.toLowerCase()));
+          const newPlayers = parsed.players.filter((p: PlayerProfile) => 
+            !existingIds.has(p.id) && !existingUsernames.has(p.username.toLowerCase())
+          );
+          return [...prev, ...newPlayers];
+        });
+
+        if (parsed.players[0]?.id) {
+          setActivePlayerId(parsed.players[0].id);
         }
+
         if (Array.isArray(parsed.customPictureThemes)) {
-          setCustomPictureThemes(parsed.customPictureThemes);
+          setCustomPictureThemes(prev => {
+            const existingThemeIds = new Set(prev.map(t => t.id));
+            const newThemes = parsed.customPictureThemes.filter((t: any) => !existingThemeIds.has(t.id));
+            return [...newThemes, ...prev];
+          });
         }
+
         soundManager.playBuy();
-        showNotification('Progress successfully restored from save code!');
+        showNotification('Save code imported! Profiles merged so your old progress is kept.');
         setSaveCodeInput('');
       } else {
         throw new Error('Invalid format');
@@ -4017,9 +4053,9 @@ export default function App() {
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
                     <Save className="w-4 h-4" />
-                    <span>Save & Load Progress Code (No Account Needed)</span>
+                    <span>6-Digit Save Code (No Account Needed)</span>
                   </div>
-                  <p className="text-xs text-stone-400 mt-0.5">Export your progress code to save your characters, coins, gems, and stats, or paste it here to restore anytime.</p>
+                  <p className="text-xs text-stone-400 mt-0.5">Generate a short 6-digit code to save your characters, coins, gems, and stats, or enter it here to restore anytime.</p>
                 </div>
               </div>
 
@@ -4031,21 +4067,23 @@ export default function App() {
                     className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Generate & Copy Save Code</span>
+                    <span>Generate & Copy 6-Digit Code</span>
                   </button>
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-stone-800">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">
-                    Paste Save Code to Restore Progress
+                    Enter 6-Digit Save Code to Restore
                   </label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
+                      inputMode="numeric"
+                      maxLength={6}
                       value={saveCodeInput}
-                      onChange={e => setSaveCodeInput(e.target.value)}
-                      placeholder="Paste your backup save code here..."
-                      className="flex-1 bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2.5 text-xs text-stone-100 placeholder-stone-500 focus:outline-none focus:border-emerald-400 font-mono"
+                      onChange={e => setSaveCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="e.g. 482910"
+                      className="flex-1 bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm tracking-widest text-emerald-300 placeholder-stone-500 focus:outline-none focus:border-emerald-400 font-mono text-center font-bold"
                     />
                     <button
                       type="button"
