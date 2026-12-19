@@ -112,6 +112,12 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // --- Account-Free 6-Digit Save Codes ---
+    match /saveCodes/{codeId} {
+      allow get, create: if codeId is string && codeId.size() == 6 && codeId.matches('^[0-9]+$');
+      allow update, delete: if false;
+    }
+
     // --- Admin Registry (read-only from client SDK) ---
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());

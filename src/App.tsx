@@ -15,6 +15,8 @@ import {
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
 import { useKeyboardRemote } from './hooks/useKeyboardRemote';
+import { db } from './firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 // --- SOUND UTILITY (Web Audio API) ---
 class SoundManager {
@@ -1809,7 +1811,7 @@ export default function App() {
   // Save & Load Progress Code state
   const [saveCodeInput, setSaveCodeInput] = useState<string>('');
 
-  const handleExportSaveCode = () => {
+  const handleExportSaveCode = async () => {
     try {
       const saveData = {
         players,
@@ -1826,15 +1828,26 @@ export default function App() {
         if (existing) codesMap = JSON.parse(existing);
       } catch (e) {}
 
-      codesMap[sixDigitCode] = JSON.stringify(saveData);
+      const jsonString = JSON.stringify(saveData);
+      codesMap[sixDigitCode] = jsonString;
       localStorage.setItem('pac_save_codes_map', JSON.stringify(codesMap));
+
+      if (db) {
+        try {
+          const codeRef = doc(db, 'saveCodes', sixDigitCode);
+          await setDoc(codeRef, {
+            data: jsonString,
+            createdAt: new Date().toISOString(),
+          });
+        } catch (err) {}
+      }
 
       setSaveCodeInput(sixDigitCode);
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         navigator.clipboard.writeText(sixDigitCode);
-        showNotification(`6-Digit Save Code generated & copied: ${sixDigitCode}!`);
+        showNotification(`6-Digit Code generated & copied: ${sixDigitCode}!`);
       } else {
-        showNotification(`Your 6-Digit Save Code is: ${sixDigitCode}`);
+        showNotification(`Your 6-Digit Code is: ${sixDigitCode}`);
       }
       soundManager.playBuy();
     } catch (e) {
@@ -1842,20 +1855,37 @@ export default function App() {
     }
   };
 
-  const handleImportSaveCode = (codeToImport?: string) => {
+  const handleImportSaveCode = async (codeToImport?: string) => {
     const raw = (codeToImport !== undefined ? codeToImport : saveCodeInput).trim();
     if (!raw || raw.length !== 6) {
       showNotification('Please enter a valid 6-digit save code.');
       return;
     }
     try {
-      let codesMap: Record<string, string> = {};
-      try {
-        const existing = localStorage.getItem('pac_save_codes_map');
-        if (existing) codesMap = JSON.parse(existing);
-      } catch (e) {}
+      let jsonStr: string | null = null;
 
-      const jsonStr = codesMap[raw];
+      if (db) {
+        try {
+          const codeRef = doc(db, 'saveCodes', raw);
+          const snap = await getDoc(codeRef);
+          if (snap.exists()) {
+            jsonStr = snap.data().data;
+          }
+        } catch (err) {}
+      }
+
+      if (!jsonStr) {
+        try {
+          const existing = localStorage.getItem('pac_save_codes_map');
+          if (existing) {
+            const codesMap = JSON.parse(existing);
+            if (codesMap[raw]) {
+              jsonStr = codesMap[raw];
+            }
+          }
+        } catch (e) {}
+      }
+
       if (!jsonStr) {
         showNotification('Save code not found. Please check your 6-digit code.');
         soundManager.playKey();
@@ -1886,14 +1916,14 @@ export default function App() {
         }
 
         soundManager.playBuy();
-        showNotification('Save code imported! Profiles merged so your old progress is kept.');
+        showNotification('Save code imported successfully! Profiles merged.');
         setSaveCodeInput('');
       } else {
         throw new Error('Invalid format');
       }
     } catch (e) {
       soundManager.playKey();
-      showNotification('Invalid save code. Please check and try again.');
+      showNotification('Invalid save code or connection error. Please try again.');
     }
   };
 
