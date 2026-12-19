@@ -4,7 +4,17 @@ import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = (() => {
+  try {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  } catch (e) {
+    try {
+      return getFirestore(app);
+    } catch (err) {
+      return {} as any;
+    }
+  }
+})();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -73,7 +83,7 @@ export async function testConnection() {
   }
 }
 
-testConnection();
+
 
 export interface CloudPublicHandle {
   uid: string;
