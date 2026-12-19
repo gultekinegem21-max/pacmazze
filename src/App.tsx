@@ -1791,6 +1791,7 @@ export default function App() {
   const [editingPlayerDisplayName, setEditingPlayerDisplayName] = useState<string>('');
   const [editingPlayerName, setEditingPlayerName] = useState<string>('@');
   const [lobbyEditingName, setLobbyEditingName] = useState<boolean>(false);
+  const [playerToDeleteId, setPlayerToDeleteId] = useState<string | null>(null);
 
   // Shop state
   const [shopSearch, setShopSearch] = useState<string>('');
@@ -1918,6 +1919,7 @@ export default function App() {
         soundManager.playBuy();
         showNotification('Save code imported successfully! Profiles merged.');
         setSaveCodeInput('');
+        setGameState('players');
       } else {
         throw new Error('Invalid format');
       }
@@ -2297,20 +2299,23 @@ export default function App() {
     showNotification(`Created & switched to ${finalDisplay} (${finalName})!`);
   };
 
-  const deletePlayer = (playerId: string) => {
+  const confirmDeletePlayer = () => {
+    if (!playerToDeleteId) return;
     if (players.length <= 1) {
       showNotification('At least one player profile is required.');
+      setPlayerToDeleteId(null);
       return;
     }
-    const target = players.find(p => p.id === playerId);
-    const remaining = players.filter(p => p.id !== playerId);
+    const target = players.find(p => p.id === playerToDeleteId);
+    const remaining = players.filter(p => p.id !== playerToDeleteId);
     setPlayers(remaining);
-    if (activePlayerId === playerId) {
+    if (activePlayerId === playerToDeleteId) {
       setActivePlayerId(remaining[0].id);
       setShopPage(1);
     }
     soundManager.playKey();
     showNotification(`Removed player "${target?.username || 'Profile'}"`);
+    setPlayerToDeleteId(null);
   };
 
   const buySkin = (skin: Skin) => {
@@ -3055,15 +3060,13 @@ export default function App() {
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
 
-                          {players.length > 1 && (
-                            <button
-                              onClick={() => deletePlayer(player.id)}
-                              className="p-2 rounded-xl bg-stone-800 hover:bg-red-500/20 hover:text-red-400 text-stone-400 transition-colors"
-                              title="Remove player"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            onClick={() => setPlayerToDeleteId(player.id)}
+                            className="p-2 rounded-xl bg-stone-800 hover:bg-red-500/20 hover:text-red-400 text-stone-400 transition-colors"
+                            title="Remove player"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 
@@ -3145,6 +3148,41 @@ export default function App() {
             </form>
           </div>
         )}
+
+        {/* Delete Player Confirmation Modal */}
+        {playerToDeleteId && (() => {
+          const targetP = players.find(p => p.id === playerToDeleteId);
+          const targetName = targetP ? getDisplayName(targetP) : 'Player';
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+              <div className="bg-stone-900 border border-red-500/40 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4 animate-in fade-in zoom-in duration-200">
+                <div className="w-12 h-12 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto text-xl font-black">
+                  ⚠️
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-stone-100">Are You Sure?</h3>
+                  <p className="text-sm text-stone-400 mt-1">
+                    Do you want to delete player <span className="text-stone-200 font-bold">{targetName}</span>?
+                  </p>
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    onClick={() => setPlayerToDeleteId(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-sm transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={confirmDeletePlayer}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition-colors shadow-lg shadow-red-600/30"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {gameState === 'shop' && (() => {
           const query = shopSearch.trim().toLowerCase();
