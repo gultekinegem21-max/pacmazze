@@ -251,7 +251,13 @@ function getDisplayName(player: Pick<PlayerProfile, 'displayName' | 'username'>)
 
 function containsAdminWord(text?: string | null): boolean {
   if (!text) return false;
-  return /admin/i.test(text);
+  const normalized = text
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0130\u0131]/g, 'i')
+    .toLowerCase();
+  return normalized.includes('admin');
 }
 
 function canHaveAdminInName(
