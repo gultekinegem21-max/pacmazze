@@ -12,7 +12,7 @@ import {
   Upload, Image as ImageIcon, Settings, Smartphone, Gem,
   Download, Copy, Save
 } from 'lucide-react';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { DownloadAppBanner, OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { triggerGamepadRumble, useGamepad } from './hooks/useGamepad';
 import { useKeyboardRemote } from './hooks/useKeyboardRemote';
 import { db } from './firebase';
@@ -2575,6 +2575,7 @@ export default function App() {
         </>
       )}
       <OfflineIndicator />
+      <DownloadAppBanner hidden={gameState === 'playing'} />
       {notification && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-amber-400 text-stone-950 px-5 py-2.5 rounded-xl shadow-2xl font-bold flex items-center gap-2 animate-bounce">
           <Sparkles className="w-5 h-5" />
@@ -2835,7 +2836,7 @@ export default function App() {
                   className="flex-1 py-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 text-stone-950 font-bold rounded-2xl shadow-xl text-base flex items-center justify-center gap-2 min-w-[180px]"
                 >
                   <Play className="w-5 h-5 fill-stone-950" />
-                  <span>Start PACMAZZE</span>
+                  <span>New Game 🎮</span>
                 </button>
                 <button 
                   onClick={() => setGameState('shop')}
