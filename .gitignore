@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .pacmazze-friends.json
+*.keystore
+*.jks
+android/local.properties
