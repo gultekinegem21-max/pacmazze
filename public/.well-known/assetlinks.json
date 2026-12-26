@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.pacmazze.twa",
+      "sha256_cert_fingerprints": [
+        "20:DD:1F:1E:27:40:42:16:4F:5D:A5:AD:F6:5F:06:2B:12:0F:1E:52:EA:D8:91:D1:12:60:F0:9A:E5:DE:58:7A"
+      ]
+    }
+  }
+]

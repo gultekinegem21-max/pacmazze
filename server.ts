@@ -115,6 +115,14 @@ async function startServer() {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distPath)) {
+      app.get('/.well-known/assetlinks.json', (_req, res) => {
+        const assetLinksPath = path.join(distPath, '.well-known', 'assetlinks.json');
+        if (fs.existsSync(assetLinksPath)) {
+          res.type('application/json').sendFile(assetLinksPath);
+        } else {
+          res.status(404).end();
+        }
+      });
       app.use(express.static(distPath));
       app.get('*', (_req, res) => {
         res.sendFile(path.join(distPath, 'index.html'));
